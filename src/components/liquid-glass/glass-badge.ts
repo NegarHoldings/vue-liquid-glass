@@ -195,6 +195,7 @@ export const GlassBadge = defineComponent({
                     height: h,
                     paint: (around, reach) => {
                       drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: w + 2 * padX, height: h + padTop + padBottom }, reach, {
+                        host,
                         skip: (el) => el === host || el.hasAttribute('data-glass-skip'),
                         onStale: dirty,
                       })

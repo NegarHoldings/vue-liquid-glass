@@ -249,7 +249,7 @@ function begin(): Begun | null {
   const canvas = document.createElement('canvas')
   // (As small as it can be until a lean gives it its size.)
   canvas.width = canvas.height = 1
-  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
+  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
   const picture = document.createElement('canvas')
   const ctx = picture.getContext('2d')
   if (!gl || !ctx) return null

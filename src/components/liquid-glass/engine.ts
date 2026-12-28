@@ -2388,7 +2388,8 @@ void main() {
 
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
-  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
+  // (A computer whose browser draws WebGL without its graphics chip takes seconds for what is a frame's work elsewhere, and the page stands still meanwhile: it gets the CSS look.)
+  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
   if (!gl) return null
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
@@ -2652,6 +2653,8 @@ function createEngine(): GlassEngine | null {
   const mixes = () => {
     const m = mixerOf()
     if (!m || m.sure) return !!m
+    // (Still compiling: the page does not wait for it, and the new picture takes the old one's place at once.)
+    if (!compiled(m.program)) return false
     if (gl.getProgramParameter(m.program, gl.LINK_STATUS)) {
       gl.useProgram(m.program)
       gl.uniform1i(gl.getUniformLocation(m.program, 'uWas'), 4)
@@ -2793,9 +2796,9 @@ function createEngine(): GlassEngine | null {
    * What a need takes with it: a frame and a tab bar's lens are drawn by the code of a face, the kit's
    * own light makes all of the glass that has none and lies under a frame, and glass that bends is
    * rounded as it was only beside the code of the frost's own pass. (Where a program cannot compile
-   * beside the page, every one made holds it up: there are two, with a face and without, and both have every part.)
+   * beside the page it holds it up, and by far the most of that is for parts no glass there has: so it is the same there.)
    */
-  const whole = (need: number) => (!beside ? (need & FACED ? EVERY : EVERY & ~FACED) : need | (need & FACED ? PARTS.face : PARTS.lit) | (need & PARTS.frame ? PARTS.lit : 0) | (need & PARTS.bend ? PARTS.pass : 0))
+  const whole = (need: number) => need | (need & FACED ? PARTS.face : PARTS.lit) | (need & PARTS.frame ? PARTS.lit : 0) | (need & PARTS.bend ? PARTS.pass : 0)
   /** The parts a pixel pays for even where they do nothing (the shape is worked out many times over): the others cost only their compiling. */
   const DEAR = PARTS.drops | PARTS.blob | PARTS.near
   /** A program in use, and what is kept of it: where its uniforms are and what they hold. `reads`: it is set to read a frost that was kept (KEEP). `warm`: it has drawn. */
@@ -2871,22 +2874,30 @@ function createEngine(): GlassEngine | null {
   }
   /**
    * What a frame that needs these parts is drawn with: its own program, or until that one is ready
-   * the lightest that has its parts among others. Where none is, the frame waits, for one that is
-   * on its way or for its own. Null: none can be made.
+   * the lightest that has its parts among others. Where none is, its own is started, and undefined
+   * says that the glass has to wait: nothing is asked of a program that is still compiling, for the
+   * page would stand still until it is done (over half a minute has been measured on Windows).
+   * Null: none can be made.
    */
-  const pick = (need: number): Drawing | null => {
+  const pick = (need: number): Drawing | null | undefined => {
     const known = chosen.get(need)
     if (known) return known
     // (One that has never drawn holds the page up when it first does: see `warm`.)
     let p = lightest(need, (it) => !!it.ready && warmed(it)) ?? lightest(need, (it) => !!it.ready)
     while (!p?.ready) {
-      // (One that has finished compiling goes first: the page would stand still for a lighter one that has not.)
-      p = lightest(need, (it) => it.ready === undefined && compiled(it.started)) ?? lightest(need, (it) => it.ready === undefined) ?? (programs.has(need) ? undefined : start(need))
+      p = lightest(need, (it) => it.ready === undefined && finished(it))
+      if (!p) {
+        // (One with every part is no reason not to start its own, which is there much sooner.)
+        if (!programs.has(need) && !lightest(need, (it) => it.ready === undefined && !lasts(it)) && start(need)) gl.flush()
+        p = lightest(need, (it) => it.ready === undefined)
+        if (p && !finished(p)) return undefined
+      }
       if (!p) break
       take(p)
     }
     // (A face that cannot be made leaves the kit's own glass.)
     const drawn = p?.ready ?? (need & FACED ? pick(whole(need & ~FACED)) : null)
+    if (drawn === undefined) return undefined
     if (drawn) {
       chosen.set(need, drawn)
       // Nobody asked for it ahead (a page that went dark): what stands in for it does so until its own is there.
@@ -2990,7 +3001,9 @@ function createEngine(): GlassEngine | null {
     const cold = [...programs.values()].filter((p) => p.sync || (p.ready !== null && !p.ready?.warm && (tries < FOLLOW.tries || !lasts(p))))
     return cold.find((p) => p.sync) ?? cold.find((p) => !lasts(p) && finished(p)) ?? cold.find((p) => !lasts(p)) ?? cold[0]
   }
-  const toStart = () => (beside ? LAST.filter((it) => !programs.has(it)) : [])
+  // (Not on a phone or a small computer: there the two are seconds of work for glass that may never come. It gets its own when it does.)
+  const small = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4
+  const toStart = () => (beside && !small ? LAST.filter((it) => !programs.has(it)) : [])
   /** Glass in sight still waits for a program of its own: nothing else is made until it has been drawn. (`held`: it did on the last frame.) */
   const holding = () => [...early.keys()].some((v) => v.visible)
   let held = false
@@ -3089,12 +3102,12 @@ function createEngine(): GlassEngine | null {
   /**
    * Glass a page comes with has its plain CSS look until it is first drawn, so it waits for its
    * program without holding the page up: it is not stepped and not drawn until that program is ready
-   * (`most` ms at most: past that something is wrong, and it is asked for outright). All of it that
+   * (`most` ms at most: past that it is let go, and waits by itself as any other). All of it that
    * is in sight is first drawn on one frame, for one glass may lie on another and has a picture of
    * it, and buttons may melt into each other. Glass that comes in later is not held back like that:
    * once the page has been touched, or has long been there (`after`, ms from its load event), or
-   * when it is a surface that arrives (a dialog, a toast: the glass in a Card's frame). It waits as
-   * any frame does, so that it is glass from its first frame.
+   * when it is a surface that arrives (a dialog, a toast: the glass in a Card's frame). It moves in
+   * its plain CSS look for as long as its program is still compiling (see `pick`).
    */
   const HOLD = { most: 20_000, after: 5000 }
   /** Glass that came with the page and has not been drawn yet: since when it waits, and what it was found to need, where its owner had not said. */
@@ -3103,7 +3116,7 @@ function createEngine(): GlassEngine | null {
   /** What has been let go on this frame, until it is drawn. */
   const released = new Map<GlassView, Early>()
   let pressed = false
-  /** Somebody has pressed glass that waits, or struck a key in it: none is held back any longer, and the page waits for the program, so that what follows is played in glass. */
+  /** Somebody has pressed glass that waits, or struck a key in it: none is held back any longer: each moves at once, and is glass from the frame its program is there. */
   let hurried = false
   const onInput = (e: Event) => {
     if (e.type === 'pointerdown') pressed = true
@@ -3859,7 +3872,7 @@ function createEngine(): GlassEngine | null {
       // (One that waits for its first drawing waits for a program that has this too.)
       const e = found.length ? early.get(a.v) : undefined
       if (e) {
-        e.need = needOf(a.m, true, passOf(a.m, Math.min(window.devicePixelRatio || 1, 2)) > 0)
+        e.need = needOf(a.m, true, passOf(a.m, Math.min(window.devicePixelRatio || 1, density)) > 0)
         if (!awaited(e.need) && start(e.need)) gl.flush()
       }
       const values: number[] = []
@@ -4098,8 +4111,18 @@ function createEngine(): GlassEngine | null {
       hurried = v.dirty = true
       return wake()
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, density)
     if (released.has(v) && waitsOn(v, needOf(m, v.button === true && !!nears.get(v)?.length, passOf(m, dpr) > 0))) return
+    // Until a program is there to draw it with, the glass stays as it is: in its plain CSS look, or as it was last drawn.
+    const melted = v.button === true && COHESION.on ? nears.get(v) : undefined
+    const into = pick(needOf(m, !!melted?.length, passOf(m, dpr) > 0 && !frostPic.broken))
+    if (into === undefined) {
+      if (refresh) v.dirty = true
+      else v.repaint = true
+      return wake()
+    }
+    // Not one program can be made: as without WebGL2, for good. (Unless the context has just been lost, and nobody has been told yet.)
+    if (!into) return giveUp(gl.isContextLost() ? undefined : null)
     // The canvas's box is written only when it changes.
     const box = `${m.left}|${m.top}|${m.width}|${m.height}`
     if (box !== on.box) {
@@ -4462,7 +4485,7 @@ function createEngine(): GlassEngine | null {
     if (light) set('uLight', light[0] / unit, light[1] / unit, light[2] / unit, light[3])
     else set('uLight', 0, 0, 1, 0)
     // The glass it melts into (COHESION), as its shader takes them (see uNear in FRAGMENT).
-    const near = v.button === true && COHESION.on ? nears.get(v) : undefined
+    const near = melted
     const count = near ? Math.min(NEAR, near.length / NEAR_VALUES) : 0
     set('uNearCount', count)
     if (count) set('uNearFade', Math.max(0.01, COHESION.lightFade))
@@ -4522,9 +4545,6 @@ function createEngine(): GlassEngine | null {
     const fw = texel ? Math.ceil(devW / texel) + 1 : 0
     const fh = texel ? Math.ceil(devH / texel) + 1 : 0
     const passes = texel > 0 && frostRoom(fw, fh)
-    const into = pick(needOf(m, count > 0, passes))
-    // Not one program can be made: as without WebGL2, for good. (Unless the context has just been lost, and nobody has been told yet.)
-    if (!into) return giveUp(gl.isContextLost() ? undefined : null)
     use(into)
     send(into)
     // Its frost, where it has kept it (KEEP), or has begun to. What was kept of another frost is of no use now.
@@ -4649,9 +4669,31 @@ function createEngine(): GlassEngine | null {
   }
 
   let raf = 0
+  /**
+   * How many device px a glass has to a CSS px, at most. Where frames come late while glass moves
+   * (more than half of `frames` in a row over `late` ms: phones that save power give a page 30 a
+   * second, which is no fault of the glass), it is drawn at fewer from then on, a third of the work.
+   */
+  let density = 2
+  const PACE = { frames: 20, late: 40, density: 1.2 }
+  let pace: number[] = []
+  let paced = 0
+  const keepPace = (now: number) => {
+    const gap = now - paced
+    // (A frame that follows no other says nothing of the pace, nor does one after a pause.)
+    if (paced && gap < 400) pace.push(gap)
+    paced = now
+    if (pace.length < PACE.frames) return
+    if (pace.sort((a, b) => a - b)[PACE.frames >> 1]! > PACE.late) {
+      density = PACE.density
+      for (const v of views) v.dirty = true
+    }
+    pace = []
+  }
   let last = 0
   const frame = (now: number) => {
     raf = 0
+    if (density === 2) keepPace(now)
     if (dead) return
     // A program that glass in sight waits for has finished compiling since the last frame. (Before
     // any glass is drawn: its pixel lands where the first of them does. What only glass out of
@@ -4783,14 +4825,18 @@ function createEngine(): GlassEngine | null {
     // A fade of the surroundings asks for the next frame and for nothing else: it is no motion on
     // the page, and no picture waits for it to end.
     if (turning.size || waiting) wake()
-    if (!raf) tidyLater()
+    if (!raf) {
+      paced = 0
+      tidyLater()
+    }
     // The glass that everything else waited for has been let go, or has gone out of sight.
     const holds = early.size > 0 && holding()
     if (held && !holds) follow()
     held = holds
   }
   const wake = () => {
-    if (!raf && !dead) raf = requestAnimationFrame(frame)
+    if (raf || dead) return
+    raf = requestAnimationFrame(frame)
   }
   const invalidateAll = () => {
     for (const v of views) v.dirty = true
@@ -5126,8 +5172,6 @@ function createEngine(): GlassEngine | null {
   glCanvas.addEventListener('webglcontextlost', () => giveUp(undefined))
 
   for (const parts of announced.splice(0)) prepare(parts, true)
-  // (Where nothing compiles beside the page, both programs are made with the engine: the second kind of glass on the site would stop it later.)
-  if (!beside) prepare([])
 
   return {
     prepare,

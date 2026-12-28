@@ -326,7 +326,7 @@ export const catalog: ComponentPage[] = [
       { name: "empty / #empty", type: "VNodeChild", default: "'No results'", description: t("Shown when nothing matches the search.") },
       { name: "surface", type: "'hybrid' | 'liquid' | 'frosted'", default: "'hybrid'", description: t("On `GlassSelect`: which glass: `hybrid`, frosted with a bright rim, the clear `liquid` or the milky `frosted` for the control; what opens is always frosted. Without it, the nearest `GlassSurfaceProvider` decides, else `hybrid`.") },
       { name: "tempo", type: "'default' | 'quick'", default: "'default'", description: t("On `GlassSelect`: `quick`: it opens in 250 ms and closes in 200 (Emil Kowalski's timings), the same motion played faster. Left out: the page's tempo (`setGlassTempo`), else `default`, the speed it was made with.") },
-      { name: "label", type: "VNodeChild", description: t("The field's label, tied to the button.") },
+      { name: "label", type: "VNodeChild", description: t("The field's label, tied to the button; an empty string hides it. Give the select an `aria-label` then.") },
       { name: "options", type: "{ value: string; label: VNodeChild; disabled?: boolean; group?: string }[]", description: t("The choices, in order. Those with the same `group`, next to each other, stand under its name.") },
       { name: "v-model", type: "string | null", description: t("The selected value (controlled). `null` = nothing selected.") },
       { name: "defaultValue", type: "string | null", description: t("The starting value when the select keeps its own state.") },

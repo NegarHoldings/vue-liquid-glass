@@ -2,10 +2,12 @@
 import { docsPath, SITE_URL } from '../site/i18n'
 import { describe, HOME, imagePath, pageURL, SITE_NAME } from '../site/seo'
 import { useSite } from '../site/useSite'
-import { pages } from '../docs/content'
-import Landing from '../site/Landing.vue'
-import DocPage from '../site/DocPage.vue'
-import Changelog from '../site/Changelog.vue'
+import { pages } from '../docs/catalog'
+
+// Each kind of page is a chunk of its own: the landing does not load the docs, nor the docs the landing.
+const Landing = defineAsyncComponent(() => import('../site/Landing.vue'))
+const DocPage = defineAsyncComponent(() => import('../site/DocPage.vue'))
+const Changelog = defineAsyncComponent(() => import('../site/Changelog.vue'))
 
 const { ui, locale, path, link } = useSite()
 const page = pages.find(p => docsPath(p.slug) === path.value)
@@ -33,7 +35,7 @@ else {
 
 <template>
   <Landing v-if="home" />
-  <DocPage v-else-if="page" :page="page" />
+  <DocPage v-else-if="page" :slug="page.slug" />
   <Changelog v-else-if="changelog" />
   <main v-else id="main" class="frame min-h-[75svh] px-6 py-20">
     <div class="mx-auto max-w-2xl space-y-6 text-body text-muted-foreground">

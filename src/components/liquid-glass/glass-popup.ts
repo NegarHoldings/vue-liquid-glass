@@ -1,7 +1,7 @@
 // One shared, spring-driven shape drawn by the trigger and the overlay.
 import { defineComponent, h, ref, Text, toValue, watchEffect, watchPostEffect, type InjectionKey, type MaybeRefOrGetter, type PropType, type VNode } from 'vue'
 
-import { drawAround, drawDom, isSame, noting } from './dom-snapshot'
+import { drawAround, drawDom, isSame, noting, watchSurface } from './dom-snapshot'
 import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { pieces } from './glass-direction'
 import { useGlassStyles, whenSettled, type GlassOptics } from './glass-layer'
@@ -940,6 +940,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             drawDom(pc, document.body, {
               origin: { left: box.L, top: box.T },
               region,
+              host: host ?? undefined,
               skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
               onStale: () => {
                 page.stale = true
@@ -982,6 +983,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     height,
     paint: (around, reach) => {
       drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
+        host: host ?? undefined,
         skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
         onStale: dirty,
       })
@@ -1452,6 +1454,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     io.observe(el)
     const ro = new ResizeObserver(dirty)
     ro.observe(el)
+    // On a surface over the page (a dialog's pane) that surface is what lies behind the control.
+    const unwatch = watchSurface(el, () => {
+      for (const p of pages) p.stale = true
+      dirty()
+    })
     // A scroll changes what lies behind, never the glass: colours and sizes are not read again.
     // (When it is the page that scrolls, the glass and what is behind it go by together.)
     const onScroll = (ev: Event) => {
@@ -1490,6 +1497,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       io.disconnect()
       ro.disconnect()
       removeEventListener('scroll', onScroll, { capture: true })
+      unwatch()
       for (const p of pages) clearTimeout(p.timer)
       delete el.dataset.glassReady
       delete el.dataset.glassTone

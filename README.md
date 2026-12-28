@@ -9,7 +9,7 @@
 
 <br><br>
 
-[![Version](https://img.shields.io/badge/version-4.0.7-0b0b0c?style=flat-square)](https://liquid.negarholdings.com/changelog/)
+[![Version](https://img.shields.io/badge/version-4.0.8-0b0b0c?style=flat-square)](https://liquid.negarholdings.com/changelog/)
 [![Vue 3.5+](https://img.shields.io/badge/Vue-3.5+-42b883?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00dc82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
 [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -18,6 +18,10 @@
 **[Website](https://liquid.negarholdings.com/)** · **[Documentation](https://liquid.negarholdings.com/docs/)** · **[Changelog](https://liquid.negarholdings.com/changelog/)** · **[Report an issue](https://github.com/NegarHoldings/vue-liquid-glass/issues)**
 
 </div>
+
+<a href="https://liquid.negarholdings.com/film/liquid-glass-for-vue.mp4">
+  <img src=".github/images/film.webp" alt="Watch the film: Liquid Glass for Vue, 41 seconds" width="100%">
+</a>
 
 ## What it is
 
@@ -92,7 +96,7 @@ The glass reads the colours of your page, so it follows the theme system you use
 Download the `.tgz` from [Installation](https://liquid.negarholdings.com/docs/installation/) and install the file:
 
 ```sh
-npm install ./nuxt-vue-liquid-glass-4.0.7.tgz
+npm install ./nuxt-vue-liquid-glass-4.0.8.tgz
 ```
 
 Import from `nuxt-vue-liquid-glass`, and add `nuxt-vue-liquid-glass/style.css` once: in `src/main.ts`, or in the `css` array of `nuxt.config.ts`.
@@ -128,7 +132,7 @@ npm ci
 npm run dev
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the commands, the tests and how the site is published. The components follow [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) 4.0.7 for React, so a change to how one looks or behaves usually belongs there first.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands, the tests and how the site is published. The components began as those of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) for React 4.0.7. From 4.0.8 on this project has versions of its own.
 
 ## License
 

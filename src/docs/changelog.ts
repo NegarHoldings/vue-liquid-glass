@@ -6,8 +6,23 @@ export type Kind = (typeof KINDS)[number]
 export type Change = L & { kind?: Kind; page?: string; also?: string[]; vue?: boolean }
 export type Release = { version: string; date?: string; title?: L; changes: Change[] }
 
-// Versions are those of Liquid Glass UI (React). The 0.1 ones are those this library had before it followed them.
+// From 4.0.8 on the versions are this library's own. Those from 1.0 to 4.0.7 are Liquid Glass UI's (React), the 0.1 ones are from before it followed them.
 export const releases: Release[] = [
+  {
+    version: '4.0.8',
+    date: '2026-12-28',
+    title: { en: "Lighter on phones and small computers." },
+    changes: [
+      { kind: 'improved', vue: true,
+        en: "Where a browser cannot compile shaders beside the page, only the parts the glass on the page needs are made. All of them were made at once, and the page could stand still meanwhile." },
+      { kind: 'improved', vue: true,
+        en: "Where frames keep coming late while glass moves, it is drawn at fewer pixels from then on. A browser that has no graphics chip to draw WebGL with shows the plain CSS look." },
+      { kind: 'fixed', page: 'slide-to-confirm', vue: true, en: "Its hidden loading mark no longer turns while nothing is loading, which kept the browser busy for as long as the page was open." },
+      { kind: 'fixed', vue: true, en: "Glass whose shader is still compiling keeps its CSS look until it is ready. The page could stop until then, most of all on Windows." },
+      { kind: 'fixed', page: 'dialog', vue: true, en: "Glass that stands on another surface, such as a button in a dialog, shows that surface behind it and not the page under it." },
+      { kind: 'fixed', page: 'select', vue: true, en: "A Select without a label leaves no empty space for one, and `aria-label` and `aria-labelledby` name its button." },
+    ],
+  },
   {
     version: '4.0.7',
     date: '2026-12-27',

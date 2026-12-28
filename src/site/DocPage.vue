@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CheckIcon, FileTextIcon, MinusIcon } from '@hugeicons/core-free-icons'
-import { catalog, pages, type Page } from '../docs/content'
+import { catalog, pages } from '../docs/content'
 import { NO_DEPENDENCIES, sections } from '../docs/guides'
 import { anchor, blocksOf } from '../docs/page-blocks'
 import { GITHUB_MARK, REPO_URL } from './i18n'
@@ -19,13 +19,14 @@ import Preview from './Preview.vue'
 import TableOfContents from './TableOfContents.vue'
 
 const { archive } = useRuntimeConfig().public
-const props = defineProps<{ page: Page }>()
+const props = defineProps<{ slug: string }>()
+const page = computed(() => pages.find(item => item.slug === props.slug)!)
 const { ui, locale, doc, resource } = useSite()
-const entry = computed(() => catalog.find(item => item.slug === props.page.slug))
-const blocks = computed(() => blocksOf(entry.value ?? props.page))
-const guide = computed(() => sections[props.page.slug] ?? [])
-const md = computed(() => resource('/docs/' + props.page.slug + '.md'))
-const index = computed(() => pages.indexOf(props.page))
+const entry = computed(() => catalog.find(item => item.slug === props.slug))
+const blocks = computed(() => blocksOf(entry.value ?? page.value))
+const guide = computed(() => sections[props.slug] ?? [])
+const md = computed(() => resource('/docs/' + props.slug + '.md'))
+const index = computed(() => pages.indexOf(page.value))
 const prev = computed(() => pages[index.value - 1])
 const next = computed(() => pages[index.value + 1])
 const toc = computed(() => [

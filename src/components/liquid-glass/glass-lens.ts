@@ -322,6 +322,7 @@ export const GlassLens = defineComponent({
           drawDom(pc, document.body, {
             origin: at,
             region: { ...at, right: at.left + w, bottom: at.top + h },
+            host: root,
             skip: (el) => el === root || el.hasAttribute('data-glass-skip'),
             onStale: () => {
               page.stale = true
@@ -467,6 +468,7 @@ export const GlassLens = defineComponent({
               height: tall,
               paint: (around, reach) => {
                 drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
+                  host: root,
                   skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
                   onStale: () => {
                     view.dirty = true

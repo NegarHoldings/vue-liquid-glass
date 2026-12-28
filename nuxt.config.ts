@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { name, version } from './package.json'
 import tailwindcss from '@tailwindcss/vite'
-import { pages } from './src/docs/content'
+import { catalog, guides, pages } from './src/docs/content'
 import { showAll } from './src/docs/page-blocks'
 import { headScript } from './src/site/head-script'
 import { docsPath, iconURL, siteBase, siteURL } from './src/site/i18n'
@@ -34,7 +34,19 @@ export default defineNuxtConfig({
   },
   vite: {
     plugins: [tailwindcss()],
-    define: { __DOCS_ALL__: JSON.stringify(showAll) },
+    define: {
+      __DOCS_ALL__: JSON.stringify(showAll),
+      __CATALOG__: JSON.stringify({
+        guides: guides.map(({ slug, title, description }) => ({ slug, title, description })),
+        catalog: catalog.map(({ slug, title, description, hero }) => ({ slug, title, description, hero })),
+      }),
+    },
+  },
+  hooks: {
+    // Nothing is fetched ahead for pages nobody has asked for: on a phone it is a hundred requests.
+    'build:manifest': manifest => {
+      for (const file of Object.values(manifest)) file.prefetch = false
+    },
   },
   nitro: {
     prerender: {

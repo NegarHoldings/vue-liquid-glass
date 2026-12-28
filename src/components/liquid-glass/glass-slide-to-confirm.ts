@@ -884,7 +884,7 @@ export const GlassSlideToConfirm = defineComponent({
                   height: d,
                   paint: (around, reach) => {
                     drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: W + 2 * padX, height: h + padTop + padBottom }, reach, {
-                      skip: (el) => el === canvas || el === thumb || el.hasAttribute('data-glass-skip'),
+                      host: canvas, skip: (el) => el === canvas || el === thumb || el.hasAttribute('data-glass-skip'),
                       onStale: () => {
                         view.dirty = true
                         gl.wake()
@@ -1173,7 +1173,8 @@ export const GlassSlideToConfirm = defineComponent({
             ]),
           ]),
           h('span', { 'data-glass-slide': 'spinner', class: stacked }, [
-            h('svg', { ...svg, 'stroke-width': 2.5, 'data-glass-spin': '' }, [h('path', { d: 'M21 12a9 9 0 1 1-6.22-8.56' })]),
+            // (It lies there unseen until the action runs: turning all the while, it would have the browser make a new frame of the page 60 times a second.)
+            h('svg', { ...svg, 'stroke-width': 2.5, 'data-glass-spin': '', style: { animationPlayState: state.value === 'pending' ? 'running' : 'paused' } }, [h('path', { d: 'M21 12a9 9 0 1 1-6.22-8.56' })]),
           ]),
           h('span', { 'data-glass-slide': 'check', class: `${stacked} text-[color:var(--glass-slide-ink)]` }, [
             h('svg', { ...svg, 'stroke-width': icon ? 2.5 : 2.25 }, [h('path', { d: markPath(1, rtl.value) })]),

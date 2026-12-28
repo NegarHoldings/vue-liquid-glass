@@ -1,4 +1,5 @@
 import { ENTERED_KEY, THEME_KEY } from './i18n'
+import { LITE_KEY, LITE_TEST } from './lite'
 
 export const BAR = { light: '#fbfbfc', dark: '#08090a' }
 
@@ -11,6 +12,7 @@ export function headScript(): string {
     // The browser's bars follow the chosen theme, not only the system's (the metas come after this script).
     `document.addEventListener("DOMContentLoaded",function(){var m=document.querySelectorAll('meta[name="theme-color"]');for(var j=0;j<m.length;j++)m[j].setAttribute("content",t==="dark"?${JSON.stringify(BAR.dark)}:${JSON.stringify(BAR.light)})});` +
     `try{if(sessionStorage.getItem(${JSON.stringify(ENTERED_KEY)}))document.documentElement.setAttribute("data-entered","")}catch(e){}` +
+    `try{if(${LITE_TEST}||sessionStorage.getItem(${JSON.stringify(LITE_KEY)}))document.documentElement.setAttribute("data-lite","")}catch(e){}` +
     '}catch(e){}})()'
   )
 }

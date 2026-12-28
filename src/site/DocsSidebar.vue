@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { ChevronRightIcon } from '@hugeicons/core-free-icons'
-import { catalog, guides } from '../docs/content'
+import { catalog, guides } from '../docs/catalog'
 import { useSite } from './useSite'
 import { version } from '../../package.json'
 import { minorOf } from './i18n'

@@ -62,7 +62,7 @@ async function leaned(pill: Element) {
 async function openDocs() {
   wakeSound()
   const target = link('/docs')
-  const loaded = preloadRouteComponents(target).catch(() => {})
+  const loaded = Promise.all([preloadRouteComponents(target), import('./DocPage.vue')]).catch(() => {})
   const change = async () => {
     await router.push(target)
     await nextTick()

@@ -827,6 +827,12 @@ export type DomSnapshotOptions = {
    * is pinned to the viewport is no part of the page around, and would be left behind by a scroll.
    */
   pinnedIn?: { left: number; top: number; right: number; bottom: number }
+  /**
+   * The glass the picture is for. Surfaces over the page (`data-glass-skip`: a dialog's pane, a popover)
+   * are left out of every picture of the page. Glass that stands on one of them has that surface behind
+   * it, so the ones `host` is in are painted over the page, the outermost first.
+   */
+  host?: Element
   /** Return true to leave an element and everything inside it out. */
   skip?: (element: Element) => boolean
   /** Called when an image or an SVG that was not ready has loaded: draw again. */
@@ -914,11 +920,52 @@ export function textBehind(host: Element) {
 }
 let probe: HTMLCanvasElement | undefined
 
+/** The surfaces over the page that `host` stands on, inside `root`: the outermost first. */
+function surfacesUnder(host: Element | undefined, root: Element) {
+  const surfaces: Element[] = []
+  for (let el = surfaceUnder(host); el && el !== root && root.contains(el); el = surfaceUnder(el)) surfaces.unshift(el)
+  return surfaces
+}
+/** The nearest surface over the page (`data-glass-skip`) that `host` stands on; null: it stands on the page itself. */
+const surfaceUnder = (host: Element | undefined) => host?.parentElement?.closest<HTMLElement>('[data-glass-skip]') ?? null
+
+/**
+ * Calls `again` when the surface that `host` stands on has become another picture: it has its own glass,
+ * that has faded in, or the surface has arrived. (It grows in by a scale, of which the host's own box says
+ * nothing.) Returns what ends it. Glass that stands on the page itself has none, and nothing is watched.
+ */
+export function watchSurface(host: Element, again: () => void) {
+  const under = surfaceUnder(host)
+  if (!under) return () => {}
+  let over = false
+  const arrived = () => {
+    if (!over) again()
+  }
+  const onEnd = (e: Event) => {
+    if (e.target === under) arrived()
+  }
+  const mo = new MutationObserver(() => {
+    arrived()
+    for (const el of [under, ...under.querySelectorAll(':scope > canvas')]) for (const a of el.getAnimations?.() ?? []) a.finished.then(arrived, () => {})
+  })
+  mo.observe(under, { attributes: true, attributeFilter: ['data-glass-ready'] })
+  under.addEventListener('transitionend', onEnd)
+  under.addEventListener('animationend', onEnd)
+  return () => {
+    over = true
+    mo.disconnect()
+    under.removeEventListener('transitionend', onEnd)
+    under.removeEventListener('animationend', onEnd)
+  }
+}
+
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
-  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found, seen } = options
+  const { origin, region, pinnedIn, host, skip, onStale, cacheKey = document.documentElement.className, found, seen } = options
   const originX = origin.left
   const originY = origin.top
   const deferred: { element: Element; opacity: number }[] = []
+  /** The surface being painted that `host` stands on, if any. */
+  let over: Element | undefined
   const intersects = (rect: DOMRect) =>
     !region || (rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom)
   const lang = localeOf(document.documentElement.lang)
@@ -938,11 +985,12 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
 
   // (`position` is a child's: the root, and a pinned element whose turn it is, are painted where they are met.)
   const walk = (element: Element, parentOpacity: number, isDeferred = false, style = styleOf(element), position = '', measured?: DOMRect) => {
-    if (skip?.(element)) return
+    if (element !== over && skip?.(element)) return
     // (Each of these is read once: a computed value is worked out again on every read.)
     const display = style.display
     if (display === 'none' || style.visibility === 'hidden') return
-    const opacity = parentOpacity * Number(style.opacity)
+    // (A surface that fades in takes the glass on it along: to that glass it is all there.)
+    const opacity = element === over ? 1 : parentOpacity * Number(style.opacity)
     if (opacity < 0.01) return
     if (position === 'fixed' || position === 'sticky') {
       deferred.push({ element, opacity: parentOpacity })
@@ -1174,13 +1222,25 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     drawChildren()
     if (clips) undo(ctx)
   }
-  walk(root, 1)
-  for (let i = 0; i < deferred.length; i++) {
-    if (pinnedIn) {
-      const rect = rectOf(deferred[i].element)
-      if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue
+  let done = 0
+  const walkDeferred = () => {
+    for (; done < deferred.length; done++) {
+      const { element, opacity } = deferred[done]
+      if (pinnedIn) {
+        const rect = rectOf(element)
+        if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue
+      }
+      walk(element, opacity, true)
     }
-    walk(deferred[i].element, deferred[i].opacity, true)
+  }
+  walk(root, 1)
+  walkDeferred()
+  for (const surface of surfacesUnder(host, root)) {
+    over = surface
+    const pinned = styleOf(surface).position === 'fixed'
+    if (pinned) found?.pinned.push(surface)
+    walk(surface, 1, pinned)
+    walkDeferred()
   }
   ctx.globalAlpha = 1
 }
@@ -1194,7 +1254,7 @@ export function drawAround(
   root: Element,
   box: { left: number; top: number; width: number; height: number },
   reach: number,
-  options: Pick<DomSnapshotOptions, 'skip' | 'onStale' | 'seen'>,
+  options: Pick<DomSnapshotOptions, 'host' | 'skip' | 'onStale' | 'seen'>,
 ) {
   drawDom(ctx, root, {
     ...options,

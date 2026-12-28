@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { goLite, lite } from './lite'
+
 /** The light behind the hero: the lit edge of a great glass ball, seen through fluted glass. */
 const canvas = ref<HTMLCanvasElement>()
 
 // A refresh starts from the light as it was: its last picture stands in until the canvas draws again.
 const KEPT = 'liquid-glass-hero'
+/** How long it takes to rise, in ms. */
+const RISE = 2300
 if (import.meta.server) useHead({ script: [{ innerHTML: `try{var k=JSON.parse(sessionStorage.getItem('${KEPT}'));if(k&&k.theme===document.documentElement.dataset.theme)document.documentElement.style.setProperty('--hero-light','url('+k.picture+')')}catch(e){}` }] })
 
 const VERTEX = `#version 300 es
@@ -58,7 +62,11 @@ void main() {
 onMounted(() => {
   const el = canvas.value!
   // Kept after each frame, as the slide's glass reads what is behind it from here.
-  const gl = el.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true })
+  const how: WebGLContextAttributes = { alpha: false, antialias: false, preserveDrawingBuffer: true }
+  let gl = el.getContext('webgl2', { ...how, failIfMajorPerformanceCaveat: true }) as WebGL2RenderingContext | null
+  // Without a graphics chip to draw it, one frame is all there is: the light has risen already.
+  const slow = !gl
+  if (!gl) { goLite(); gl = el.getContext('webgl2', how) as WebGL2RenderingContext | null }
   if (!gl) return
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
@@ -92,13 +100,33 @@ onMounted(() => {
     gl.uniform1f(u.ratio, el.width / (el.clientWidth || 1))
     gl.uniform1f(u.dark, root.dataset.theme === 'dark' ? 1 : 0)
     gl.uniform1f(u.time, t)
-    gl.uniform1f(u.rise, still.matches ? 1 : 1 - (1 - Math.min(1, t / 2.2)) ** 4)
+    gl.uniform1f(u.rise, still.matches || slow ? 1 : 1 - (1 - Math.min(1, t / 2.2)) ** 4)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  const loop = (now: number) => { draw(now); frame = requestAnimationFrame(loop) }
+  /** Late frames while the light rises: the page is too much for this device. */
+  let last = 0
+  const gaps: number[] = []
+  const judge = (now: number) => {
+    if (last && !document.hidden) gaps.push(now - last)
+    last = now
+    if (gaps.length < 40) return
+    if (gaps.sort((a, b) => a - b)[20]! > 24) { goLite(); size() }
+    gaps.length = 0
+  }
+  let drawn = 0
+  const loop = (now: number) => {
+    const risen = now - start > RISE
+    // It has risen: a weak device keeps that picture, the others go on with the slow drift, at half the frames unless the pointer leans it.
+    if (risen && lite()) return draw(now)
+    if (!lite()) judge(now)
+    const leans = Math.abs(aim.x - lean.x) + Math.abs(aim.y - lean.y) > 0.002
+    if (!risen || leans || now - drawn > 30) { draw(now); drawn = now }
+    frame = requestAnimationFrame(loop)
+  }
   const run = () => {
     cancelAnimationFrame(frame)
-    if (seen && !still.matches) frame = requestAnimationFrame(loop)
+    last = 0
+    if (seen && !still.matches && !slow) frame = requestAnimationFrame(loop)
     else draw()
   }
   const point = (e: PointerEvent) => {
@@ -114,14 +142,16 @@ onMounted(() => {
     const time = Math.max(4000, performance.now() - start)
     try { sessionStorage.setItem(KEPT, JSON.stringify({ theme: root.dataset.theme, time, ...lean, picture: small.toDataURL('image/jpeg', 0.85) })) } catch {}
   }
-  const resized = new ResizeObserver(() => {
-    const ratio = Math.min(devicePixelRatio, 1.5)
+  const size = () => {
+    const ratio = Math.min(devicePixelRatio, slow ? 0.5 : lite() ? 1 : 1.5)
     el.width = Math.round(el.clientWidth * ratio)
     el.height = Math.round(el.clientHeight * ratio)
     gl.viewport(0, 0, el.width, el.height)
     draw()
-  })
-  const visible = new IntersectionObserver(([entry]) => { seen = entry!.isIntersecting; run() })
+  }
+  const resized = new ResizeObserver(size)
+  // (A last strip of it under the next section is not worth a frame.)
+  const visible = new IntersectionObserver(all => { seen = all.at(-1)!.intersectionRatio > 0.1; run() }, { threshold: [0, 0.1] })
   // At once, so a theme turn takes its picture of the page with the new light in it.
   const themed = new MutationObserver(() => draw())
   resized.observe(el)

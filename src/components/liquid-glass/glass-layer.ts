@@ -5,7 +5,7 @@ import {
   ref, toValue, watch, type MaybeRefOrGetter, type PropType, type VNode, type VNodeChild,
 } from 'vue'
 
-import { drawAround, drawDom, isSame, noting, type Seen } from './dom-snapshot'
+import { drawAround, drawDom, isSame, noting, watchSurface, type Seen } from './dom-snapshot'
 import {
   BUD,
   DESIGN_HEIGHT,
@@ -1172,7 +1172,8 @@ export const GlassLayer = defineComponent({
                 const r = host.getBoundingClientRect()
                 const box = { left: r.left + (r.width - w) / 2 - padX, top: r.top + (r.height - h) / 2 - padTop, width: w + 2 * padX + spare, height: h + padTop + padBottom }
                 drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach, {
-                  skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
+                  host,
+                        skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
                   onStale: dirty,
                   seen,
                 })
@@ -1292,6 +1293,7 @@ export const GlassLayer = defineComponent({
                         region: reach,
                         // (What is pinned to the viewport is pictured where the glass itself is, not in the room around it.)
                         pinnedIn: region,
+                        host,
                         skip: (el) => el === host || el.hasAttribute('data-glass-skip') || !!view.near?.includes(el) || (!!except && el.matches(except)),
                         onStale: () => {
                           page.stale = true
@@ -1466,6 +1468,11 @@ export const GlassLayer = defineComponent({
       io.observe(host)
       const ro = new ResizeObserver(dirty)
       ro.observe(host)
+      // On a surface over the page (a dialog's pane) that surface is what lies behind the glass.
+      const unwatch = clear ? watchSurface(host, () => {
+        page.stale = true
+        dirty()
+      }) : undefined
       // The host's owner resized it by hand and says so (see the top of this file).
       host.addEventListener('glass-measure', dirty)
       // Content changes (label, selected state) re-check the droplet and colours.
@@ -1529,6 +1536,7 @@ export const GlassLayer = defineComponent({
         ctx.clearRect(0, 0, canvas.width, canvas.height)
         io.disconnect()
         ro.disconnect()
+        unwatch?.()
         host.removeEventListener('glass-measure', dirty)
         mo.disconnect()
         removeEventListener('scroll', onScroll, { capture: true })

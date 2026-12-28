@@ -6,6 +6,7 @@ import type { GlassOptics } from '../../components/liquid-glass/glass-layer'
  * count beside it, of the page's real WebGL draws, says 0.
  */
 import { GlassCard } from '../../components/liquid-glass/glass-card'
+import { lite } from '../lite'
 import { playBead, wakeSound } from '../sound'
 import { calm, clamp, useSeen } from './kit'
 
@@ -55,7 +56,7 @@ function before() {
 function paint() {
   const c = canvas.value
   if (!c) return
-  const d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, g = c.getContext('2d')!, head = w * AT
+  const d = Math.min(lite() ? 1.5 : 2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, g = c.getContext('2d')!, head = w * AT
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
   g.setTransform(d, 0, 0, d, 0, 0)
   g.clearRect(0, 0, w, h)
@@ -88,8 +89,8 @@ function paint() {
     g.globalAlpha = 0.7 * warm
     g.lineWidth = 2.5
     g.strokeStyle = ink('transparent', '#3291ff')
-    g.shadowColor = '#3291ff'
-    g.shadowBlur = 14 * d
+    // (The blur is the dearest thing in the picture.)
+    if (!lite()) { g.shadowColor = '#3291ff'; g.shadowBlur = 14 * d }
     line()
     g.shadowBlur = 0
   }

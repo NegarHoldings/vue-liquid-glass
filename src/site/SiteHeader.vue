@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { Menu01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
-import { guides, catalog } from '../docs/content'
+import { guides, catalog } from '../docs/catalog'
 import { useSite } from './useSite'
 import HeaderRow from './HeaderRow.vue'
 import SiteNavigation from './SiteNavigation.vue'

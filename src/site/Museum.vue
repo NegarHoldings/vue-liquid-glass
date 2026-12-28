@@ -6,8 +6,9 @@
  */
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons'
-import { catalog } from '../docs/content'
-import { demos } from '../docs/demos'
+import { catalog } from '../docs/catalog'
+import { components } from '../docs/demo-components'
+import { lite } from './lite'
 import { useSite } from './useSite'
 
 const LAPS = 40
@@ -70,7 +71,8 @@ function frame(now: number) {
   still += s
   if (grabbed !== undefined) return
   if (Math.abs(glide) > 8) { at -= glide * s; glide *= Math.exp(-3.2 * s); still = 0 }
-  else if (mostly && !held && !pressed && still > 1.2 && !el.querySelector('[aria-haspopup][aria-expanded=true]')) {
+  // (Every step of it draws all the glass in the row again: a weak device moves it only when asked to.)
+  else if (mostly && !lite() && !held && !pressed && still > 1.2 && !el.querySelector('[aria-haspopup][aria-expanded=true]')) {
     at += DRIFT * s
     // Unnoticed, as every lap looks the same: back to the middle long before the row could end.
     const off = Math.round(at / lap.value - LAPS / 2)
@@ -154,7 +156,7 @@ onBeforeUnmount(() => stop?.())
         <li v-for="(c, i) in catalog" :key="c.slug" ref="stands" class="mr-5 w-[min(460px,86vw)] shrink-0"
           :style="{ transform: laps[i] ? `translateX(${laps[i]! * lap}px)` : undefined }">
           <div :data-demo="c.hero" class="stand tile-stage flex h-[420px] items-center justify-center overflow-hidden rounded-[32px] px-5 select-none sm:h-[460px] sm:px-6">
-            <component :is="demos[c.hero]!.component" v-if="shown[i]" />
+            <component :is="components[c.hero]" v-if="shown[i]" />
           </div>
           <div class="flex justify-between gap-4 px-1 pt-5">
             <div>

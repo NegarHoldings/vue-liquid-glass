@@ -16,6 +16,7 @@ export type GlassSelectOption = {
   group?: string
 }
 export type GlassSelectProps = {
+  /** Its name, over it; an empty string hides it. Give the select an `aria-label` then, which says what it is for. */
   label?: VNodeChild
   options: GlassSelectOption[]
   value?: string | null
@@ -118,7 +119,9 @@ export const GlassSelect = defineComponent({
       h(SelectEmpty, { class: 'text-center text-sm opacity-60 not-empty:px-4 not-empty:py-6' }, () => slots.empty?.() ?? props.empty ?? 'No results'),
     ])
     return () => {
-      const { class: classes, style, ...rest } = attrs
+      const { class: classes, style, 'aria-label': name, 'aria-labelledby': namedBy, ...rest } = attrs
+      const label = slots.label?.() ?? props.label
+      const hidden = label == null || label === '' || typeof label === 'boolean'
       return h(Select, {
         ...rest,
         value: props.modelValue === undefined ? props.value : props.modelValue,
@@ -134,9 +137,9 @@ export const GlassSelect = defineComponent({
         },
       }, () => [
         h('div', { class: ['flex w-64 flex-col gap-2', classes, props.className], style }, [
-          h(SelectLabel, { class: 'text-sm font-medium text-neutral-900 dark:text-white' }, () => slots.label?.() ?? props.label),
+          !hidden && h(SelectLabel, { class: 'text-sm font-medium text-neutral-900 dark:text-white' }, () => label),
           h(SelectTrigger, {
-            'data-glass-host': '',
+            'data-glass-host': '', 'aria-label': name as string | undefined, 'aria-labelledby': namedBy as string | undefined,
             class: 'flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 ps-5 pe-4 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900',
           }, () => [
             h(GlassPopupAnchor, { popup }),

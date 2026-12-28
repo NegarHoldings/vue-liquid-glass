@@ -168,6 +168,7 @@ const Bar = defineComponent({
         drawDom(pc, document.body, {
           origin: { left: at.left - x, top: at.top - y },
           region: { left: at.left - x, top: at.top - y, right: at.left + size.w + x, bottom: at.top + size.h + y },
+          host,
           skip: (el) => el === host || el.hasAttribute('data-glass-skip'),
           onStale: () => {
             page.stale = true
@@ -331,6 +332,7 @@ const Bar = defineComponent({
               height: size.h,
               paint: (around, reach) => {
                 drawAround(around, document.body, { left: at.left - PAD.x, top: at.top - PAD.top, width, height }, reach, {
+                  host,
                   skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
                   onStale: again,
                 })

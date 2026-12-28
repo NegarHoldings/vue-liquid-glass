@@ -1,6 +1,6 @@
 # Contributing
 
-Issues and pull requests are welcome. The components follow [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) for React in look, behaviour and version. A change to one of them usually belongs there first. Fixes to the Vue side, the types, the documentation and the site belong here.
+Issues and pull requests are welcome. The components began as those of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) for React 4.0.7. From 4.0.8 on this project has versions of its own, and changes to how a component looks or behaves are welcome here. Fixes to the Vue side, the types, the documentation and the site belong here.
 
 ## Set up
 

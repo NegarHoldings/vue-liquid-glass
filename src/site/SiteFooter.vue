@@ -2,7 +2,7 @@
 import { hydrateOnVisible } from 'vue'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { ArrowRight02Icon, ArrowUp02Icon, ClaudeIcon, Coffee02Icon } from '@hugeicons/core-free-icons'
-import { catalog, guides } from '../docs/content'
+import { catalog, guides } from '../docs/catalog'
 import { GITHUB_MARK, minorOf, REPO_URL } from './i18n'
 import SiteBrand from './SiteBrand.vue'
 import SupportedBy from './SupportedBy.vue'

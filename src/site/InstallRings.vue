@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { lite } from './lite'
+
 /**
  * The rings round the install button. `send` lets a wave of glass out of it: a front that begins where
  * the button was pressed, bends every ring it passes like a lens and splits its colours. Between
@@ -8,7 +10,9 @@ const props = defineProps<{ pill?: HTMLElement }>()
 const canvas = ref<HTMLCanvasElement>(), ready = ref(false)
 const LIFE = 2100
 let start: ((x?: number, y?: number) => void) | undefined
-defineExpose({ send: (x?: number, y?: number) => start?.(x, y), ready })
+/** Made on a weak device by the first press, elsewhere as the section comes near. Until then the page's own rings are there. */
+let make: (() => void) | undefined
+defineExpose({ send: (x?: number, y?: number) => { make?.(); start?.(x, y) }, ready })
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`
@@ -62,19 +66,26 @@ void main() {
 }`
 
 onMounted(() => {
+  const near = new IntersectionObserver(all => { if (!lite() && all.at(-1)!.isIntersecting) make?.() })
+  make = () => { make = undefined; near.disconnect(); clear = draws() ?? undefined }
+  near.observe(canvas.value!)
+  let clear: (() => void) | undefined
+  onBeforeUnmount(() => { make = undefined; near.disconnect(); clear?.() })
+})
+function draws(): (() => void) | undefined {
   const el = canvas.value!
   const gl = el.getContext('webgl2', { antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true })
-  if (!gl) return
+  if (!gl) return undefined
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
     const shader = gl.createShader(type)!
     gl.shaderSource(shader, source)
     gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return console.error(gl.getShaderInfoLog(shader))
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(shader)); return undefined }
     gl.attachShader(program, shader)
   }
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program))
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(program)); return undefined }
   gl.useProgram(program)
   const at = (name: string) => gl.getUniformLocation(program, name)
   const u = { size: at('size'), ratio: at('ratio'), dark: at('dark'), pill: at('pill'), waves: at('waves'), paper: at('paper'), ink: at('ink') }
@@ -117,7 +128,7 @@ onMounted(() => {
     wake()
   }
   const resized = new ResizeObserver(() => {
-    ratio = Math.min(devicePixelRatio, 2)
+    ratio = Math.min(devicePixelRatio, lite() ? 1 : 2)
     const w = Math.round(el.clientWidth * ratio), h = Math.round(el.clientHeight * ratio)
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; gl.viewport(0, 0, w, h) }
     gl.uniform2f(u.size, w / ratio, h / ratio)
@@ -130,13 +141,13 @@ onMounted(() => {
   resized.observe(el)
   const themed = new MutationObserver(() => { paint(); draw() })
   themed.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-  onBeforeUnmount(() => {
+  return () => {
     cancelAnimationFrame(id)
     resized.disconnect()
     themed.disconnect()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-  })
-})
+  }
+}
 </script>
 
 <template><canvas ref="canvas" aria-hidden="true" class="spill pointer-events-none absolute -z-10 w-full" /></template>

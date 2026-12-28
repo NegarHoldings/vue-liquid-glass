@@ -2,7 +2,7 @@
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { BookOpen01Icon, ChevronDownIcon, DashboardSquare01Icon, Download01Icon, SparklesIcon } from '@hugeicons/core-free-icons'
 import { badgeOf, releases } from '../docs/changelog'
-import { catalog, guides } from '../docs/content'
+import { catalog, guides } from '../docs/catalog'
 import PageBadge from './PageBadge.vue'
 import { useSite } from './useSite'
 
