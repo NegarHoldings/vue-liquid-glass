@@ -9,7 +9,7 @@
 
 <br><br>
 
-[![Version](https://img.shields.io/badge/version-4.0.9-0b0b0c?style=flat-square)](https://liquid.negarholdings.com/changelog/)
+[![Version](https://img.shields.io/badge/version-4.0.10-0b0b0c?style=flat-square)](https://liquid.negarholdings.com/changelog/)
 [![Vue 3.5+](https://img.shields.io/badge/Vue-3.5+-42b883?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00dc82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
 [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -30,7 +30,7 @@ Glass that bends what is behind it, drawn with WebGL2, in 22 components you copy
 - **Real refraction.** Each surface bends, frosts and lights the page behind it, and follows a press or a drag.
 - **Made for Vue.** Slots, events, `v-model` and full TypeScript types.
 - **Ready for Nuxt.** The controls are in the server's HTML. No module, no `ClientOnly`.
-- **Never a blank box.** Without WebGL2, and on phones that WebGL would slow down, the same components fall back to CSS glass.
+- **Never a blank box.** Without WebGL2 the same components fall back to CSS glass, and phones that the full shader would hold up get a small one.
 - **For everyone.** Keyboard, screen readers, reduced motion, dark mode and right-to-left pages.
 
 <picture>
@@ -96,7 +96,7 @@ The glass reads the colours of your page, so it follows the theme system you use
 Download the `.tgz` from [Installation](https://liquid.negarholdings.com/docs/installation/) and install the file:
 
 ```sh
-npm install ./nuxt-vue-liquid-glass-4.0.9.tgz
+npm install ./nuxt-vue-liquid-glass-4.0.10.tgz
 ```
 
 Import from `nuxt-vue-liquid-glass`, and add `nuxt-vue-liquid-glass/style.css` once: in `src/main.ts`, or in the `css` array of `nuxt.config.ts`.

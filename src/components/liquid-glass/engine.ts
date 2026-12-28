@@ -2386,41 +2386,268 @@ void main() {
 }
 `
 
+/**
+ * The same glass in one small program, for phones whose browser holds the page up while it compiles
+ * (see `glassContext`): about 0.1 s once on a Galaxy A54, where FRAGMENT takes two. It reads the same
+ * uniforms and leaves out what costs the most to compile: the picture of the surroundings on the rim,
+ * the colours that part in seven steps, the shared look of glass that melts, and corners that ease
+ * into the edges. Frost is 12 readings and not 32. SHAPES: droplets, a second box and neighbours.
+ * TAB: the lens of a tab bar. `whole` gives the shape, the one the bend follows, and this glass alone.
+ */
+const SIMPLE = `#version 300 es
+precision highp float;
+uniform vec2 uSize, uCenter, uHalf, uLightDir, uAt, uBlobShape, uBlobNeck, uBlobFade, uFaceMade, uFrameOn, uRadial;
+uniform float uUnit, uDevicePx, uBevel, uBodyX, uBand, uDropCount, uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth;
+uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush, uLightMix, uEdgeClear, uBorderWidth, uBorderAlpha, uOutlineWidth;
+uniform float uTextured, uRefract, uMag, uDisp, uBlurCenter, uBlurEdge, uBlurShift, uFrost, uFrostBlur, uFrostMix, uSaturation, uBendCurve, uEdgeBand;
+uniform float uBezelShine, uFaceAim, uGlowBlob, uBackSkip, uCssPx, uNearCount;
+uniform vec4 uCorners, uFieldCorners, uDrops[4], uBlob, uBlobLine, uBlobMat, uBlobLook, uOutline, uBezel, uTab, uFace, uFaceBend, uFaceLight, uFaceCast, uFaceTint, uFrame, uGlow, uLight;
+uniform vec4 uNear[4], uNearShape[4];
+uniform vec2 uNearPair[4];
+uniform vec3 uDrop, uSurface, uColor, uBorder, uFaceMore;
+uniform sampler2D uBack, uFront;
+out vec4 outColor;
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+vec2 toUv(vec2 d) {
+  vec2 q = d * uUnit / uSize;
+  return clamp(vec2(q.x, 1.0 - q.y), 0.0005, 0.9995);
+}
+vec3 backdrop(vec2 d, float lod) {
+  vec4 c = textureLod(uBack, toUv(d), max(lod - uBackSkip, 0.0));
+  return c.rgb + (1.0 - c.a) * uSurface;
+}
+float roundRect(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+float melt(float a, float b, float k) {
+  k = max(k, 1e-3);
+  float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
+  return mix(a, b, h) - k * h * (1.0 - h);
+}
+float body(vec2 p, vec4 r) {
+  p.x -= uBodyX;
+  return roundRect(p, uHalf, p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z));
+}
+vec3 whole(vec2 p) {
+  vec2 s = vec2(body(p, uCorners), body(p, uFieldCorners));
+#ifdef SHAPES
+  if (uDrop.y > 0.0) s.x = melt(length(p - vec2(uDrop.x, 0.0)) - uDrop.y, s.x, uDrop.z);
+  for (int i = 0; i < 4; i++) if (float(i) < uDropCount) s.x = melt(length(p - uDrops[i].xy) - uDrops[i].z, s.x, uDrops[i].w);
+  if (uBlobShape.y > 0.0) {
+    float k = uBlobShape.y;
+    float n = (p.x - uBlobNeck.x) / max(uBlobNeck.y, 1e-3);
+    if (uBlobNeck.y > 0.0) k *= exp(0.2 - sqrt(n * n + 0.04));
+    k *= mix(1.0, smoothstep(-uHalf.y, -uHalf.y + 2.0 * uHalf.y * max(uBlobFade.y, 0.01), p.y * sign(uBlob.y)), uBlobFade.x);
+    float b = roundRect(p - uBlob.xy, uBlob.zw, uBlobShape.x);
+    s = vec2(melt(b, s.x, k), melt(b, s.y, k));
+  }
+  float mine = s.x;
+  for (int i = 0; i < 4; i++) if (float(i) < uNearCount) {
+    float b = roundRect(p - uNear[i].xy, uNear[i].zw, uNearShape[i].x);
+    s = vec2(melt(b, s.x, uNearShape[i].z), melt(b, s.y, uNearShape[i].z));
+  }
+  return vec3(s, mine);
+#else
+  return s.xyx;
+#endif
+}
+float bulge(float within, float band) {
+  float t = clamp(within / max(band, 1e-4), 0.0, 1.0);
+  return 1.0 - sqrt(t * (2.0 - t));
+}
+float line(float d, float width, float px) {
+  return smoothstep(-px, px, d) * (1.0 - smoothstep(0.0, width + px, d));
+}
+void main() {
+  vec2 fc = gl_FragCoord.xy - uAt;
+  vec2 local = vec2(fc.x, uSize.y - fc.y) / uUnit - uCenter;
+  vec3 shape = whole(local);
+  float dist = shape.x;
+  float turn = shape.y;
+  vec2 slope = vec2(dFdx(turn), -dFdy(turn));
+  vec2 n = slope / max(length(slope), 1e-6);
+  float aa = uDevicePx;
+  float mask = 1.0 - smoothstep(-aa, aa, dist);
+  float cover = 1.0;
+  float share = 1.0;
+#ifdef SHAPES
+  for (int i = 0; i < 4; i++) if (float(i) < uNearCount) {
+    float s = shape.z - roundRect(local - uNear[i].xy, uNear[i].zw, uNearShape[i].x);
+    float fade = 4.0 * uCssPx;
+    cover *= uNearPair[i].x > 0.5 ? step(s, fade + 2.0 * uDevicePx) : smoothstep(fade, -fade, s);
+    share *= clamp(0.5 - s / (4.0 * uDevicePx), 0.0, 1.0);
+  }
+#endif
+  float apart = body(local, uCorners);
+  float blobbed = uBlobShape.y > 0.0 ? smoothstep(-2.0, 8.0, apart) : 0.0;
+  float own = blobbed * uBlobLine.z;
+  float faced = uFaceBend.x > 0.0 ? uFaceMore.x * (uFaceMore.x < 1.0 && uBlobShape.y > 0.0 ? 1.0 - smoothstep(-2.0, uFaceMore.z, apart) : 1.0) : 0.0;
+  float framed = uFrameOn.y > 0.0 ? max(uFrameOn.x, blobbed) : 0.0;
+  float kit = uFaceAim < 0.0 ? 1.0 : 1.0 - faced;
+  float css = dist / uCssPx;
+  float px = uDevicePx / uCssPx;
+  vec2 light = mix(uFaceLight.xy * faced * step(0.0, uFaceAim), uFrame.xy, framed);
+  vec2 dark = mix(uFaceLight.zw * faced, uFrame.zw, framed);
+  vec2 at = local / uHalf;
+  vec2 room = min(fc, uSize - fc);
+  float edgeFade = smoothstep(0.0, 14.0, min(room.x, room.y));
+
+  float drop = body(local - vec2(0.0, uShadowOffset * 1.3), uCorners);
+  if (uBlobShape.y > 0.0 && uBlobLine.z < 0.5) drop = min(drop, roundRect(local - vec2(0.0, uShadowOffset * 1.3) - uBlob.xy, uBlob.zw, uBlobShape.x));
+  float sh = (2.0 - smoothstep(-6.0, uShadowSoft, drop) - smoothstep(-10.0, uShadowSoft * 1.5, drop)) * uShadow * (1.0 - step(1.0, faced));
+  sh = min(sh * (smoothstep(-0.1, 0.9, at.y) * 0.92 + 0.08) * mix(smoothstep(-4.0, 14.0, dist), 1.0, uShadowFlush), 0.85) * edgeFade;
+  float shade = 1.0 - pow(1.0 - sh, 0.4545);
+  if (faced > 0.0) {
+    float thrown = body(local - vec2(0.0, uFaceCast.x * uCssPx), uCorners) / (uFaceCast.y * uCssPx);
+    shade = mix(shade, uFaceCast.z * (1.0 - smoothstep(-2.0, 2.0, thrown)), faced);
+  }
+  shade += (1.0 - shade) * min(0.8 * line(css, 0.85, px) * dark.x * mix(1.0, dark.y, abs(n.y)) / max(dot(uSurface, LUMA), 0.35), 0.9);
+  shade *= share;
+  float glow = uGlow.w * exp(-dot(local - uGlow.xy, local - uGlow.xy) / max(uGlow.z * uGlow.z, 1.0));
+  vec4 outside = vec4(0.0, 0.0, 0.0, shade);
+  if (mask <= 0.0) {
+    outColor = outside;
+    return;
+  }
+
+  float within = max(-dist, 0.0);
+  float halfMin = min(uHalf.x, uHalf.y);
+  float t = pow(clamp(within / uBevel, 0.0, 1.0), 0.714);
+  float h = sqrt(t * (2.0 - t));
+  float edge = 1.0 - smoothstep(0.0, uBevel * mix(uEdgeBand, uBlobMat.w, own), within);
+  vec2 from = local;
+  vec2 bend;
+  float split = uDisp * 0.35;
+  float sigma = mix(uFrostBlur, uBlobMat.y, own);
+  float lod = max(mix(uBlurCenter, uBlurEdge, edge) + uBlurShift, 0.0);
+  if (uBezel.x > 0.0) {
+    from = vec2(uBodyX, 0.0) + (local - vec2(uBodyX, 0.0)) / uBezel.z;
+    bend = -n * uBezel.y * bulge(within, uBezel.x);
+    split = -uBezel.w * 0.6;
+    lod = 0.0;
+  } else if (uRadial.x > 0.0) {
+    vec2 c = local - vec2(uBodyX, 0.0);
+    bend = -c / max(length(c), 1e-4) * uRadial * pow(clamp(1.0 - within / (halfMin * uEdgeBand / 0.35), 0.0, 1.0), uBendCurve);
+    lod = max(uBlurShift, 0.0);
+  } else {
+    float deep = uBand > 0.0 ? 1.0 - smoothstep(0.0, uBand, -turn) : edge;
+    from = local / (uMag * h + 1.0);
+    bend = -n * uRefract * pow(deep, mix(uBendCurve, uBlobMat.z, own));
+  }
+  if (faced > 0.0) {
+    float pull = bulge(within, clamp(uFaceBend.x * uCssPx, uCssPx, halfMin));
+    from = mix(from, local, faced);
+    bend = mix(bend, -n * halfMin * uFaceBend.y * pull, faced);
+    split = mix(split, uFaceMade.x, faced);
+    sigma = mix(sigma, uFaceMore.y, faced);
+    lod *= 1.0 - faced;
+  }
+  vec3 glass = mix(uSurface, uColor, 1.0 - edge * uEdgeClear);
+  if (uTextured > 0.5) {
+    from += uCenter;
+#ifdef TAB
+    if (uTab.x > 0.0) {
+      float size = 2.0 * halfMin;
+      float far = 0.15 * size * uTab.x * bulge(within, 0.1 * size);
+      float curl = 0.2 * size * uTab.x * bulge(within, 0.16 * size) + 0.5 * size * 0.3 * uTab.x * bulge(within, 0.2 * size);
+      vec2 middle = uCenter + vec2(uBodyX, 0.0);
+      vec2 p = local - vec2(uBodyX, 0.0);
+      glass = backdrop(middle + p - n * far, 0.0);
+      vec4 label = texture(uFront, toUv(middle + (p - n * curl) / max(uTab.z, 1e-3)));
+      glass = min(label.rgb + label.a * uTab.w * 0.62 * max(glass - 0.06, 0.0), label.a) + glass * (1.0 - label.a);
+    } else
+#endif
+    {
+      if (sigma <= 0.0 || uFrostMix < 1.0) glass = vec3(backdrop(from + bend * (1.0 + split), lod).r, backdrop(from + bend, lod).g, backdrop(from + bend * (1.0 - split), lod).b);
+      if (sigma > 0.0) {
+        vec3 sum = vec3(0.0);
+        float total = 0.0;
+        for (int i = 0; i < 12; i++) {
+          float f = float(i) + 0.5;
+          float r2 = f / 12.0 * 5.0;
+          float w = exp(-0.5 * r2);
+          sum += w * backdrop(from + bend + sqrt(r2) * sigma * vec2(cos(f * 2.39996), sin(f * 2.39996)), max(log2(sigma * uUnit), 0.0));
+          total += w;
+        }
+        glass = mix(glass, sum / total, uFrostMix);
+      }
+    }
+    float l = dot(glass, LUMA);
+    glass = max(mix(vec3(l), glass, mix(uSaturation, uBlobLook.w, own)), 0.0);
+    if (faced > 0.0 && uTab.x <= 0.0) {
+      vec3 tone = glass * (1.0 - uFaceBend.z);
+      l = dot(tone, LUMA);
+      if (uFace.x > 0.0) tone = clamp(uFace.x + l * (uFace.y - uFace.z * l) + (tone - l) * uFace.w * (1.0 - 0.38 * smoothstep(0.12, 0.72, max(max(tone.r, tone.g), tone.b) - min(min(tone.r, tone.g), tone.b))), 0.0, 1.0);
+      tone = mix(tone, clamp(uFaceTint.rgb * (0.75 + 0.5 * dot(tone, LUMA)), 0.0, 1.0), uFaceTint.a);
+      glass = mix(glass, tone, faced);
+    }
+  }
+  float lit = (1.0 - blobbed) * kit;
+  glass *= pow(1.0 - vec3(1.0, 1.0, 0.72) * ((1.0 - smoothstep(-0.05, 0.75, at.y)) * uTopRefl * 0.6 + uTopBase) * lit, vec3(0.4545));
+  glass = mix(glass, mix(uColor, uBlobLook.rgb, own), mix(uFrost, uBlobMat.x, own) * uTextured * (1.0 - faced));
+  vec4 sides = max(vec4(-n.y, n.x, n.y, -n.x), 0.0);
+  float shadeIn = smoothstep(uBevel * -0.19, 0.0, dist) * dot(sides, vec4(1.0, 0.3, 0.15, 0.6)) * 2.2 + smoothstep(uBevel * -0.73, uBevel * -0.13, dist) * sides.w * 2.0;
+  glass *= 1.0 - 0.4545 * min(shadeIn * uInner * lit, 1.0);
+  float wide = max(uDevicePx * 1.1, 1.0) * uRimWidth;
+  float aim = dot(n, uLightDir);
+  float studio = sides.y * sides.y * exp(-local.y * local.y / 900.0) * 0.9 + sides.z * sides.z * 0.2 + sides.w * sides.w * 0.55;
+  glass += (1.0 - smoothstep(0.0, wide * 1.6, abs(dist + wide * 1.8))) * mix(studio, aim * aim * (aim > 0.0 ? 0.9 : 0.55), uLightMix * 0.4) * uRim * lit;
+  glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, 1.0 - h) * sides.z * uCaustic * lit;
+  float glassL = max(dot(glass, LUMA), 1e-4);
+  glass *= pow(glassL, 1.0 / (1.0 + glow * mix(1.0, uGlowBlob, blobbed)) - 1.0);
+  glass = mix(glass, vec3(1.0), clamp(uLight.w * (1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3)), 0.0, 1.0));
+  float top = abs(n.y * n.y * n.y);
+  glass += (1.0 - glass) * min(top * (light.y * max(1.0 + css / 6.0, 0.0) + 0.6 * light.x * line(-css, 1.02, px)), 1.0);
+  glass = mix(glass, uBorder, smoothstep(-uBorderWidth - aa, -uBorderWidth + aa, dist) * step(1e-4, uBorderWidth) * uBorderAlpha);
+  glass = mix(glass, uOutline.rgb, smoothstep(-uOutlineWidth - aa, -uOutlineWidth + aa, dist) * uOutline.a);
+  glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
+  float slant = min(abs(n.x + n.y), 1.0);
+  glass = mix(glass, vec3(1.0), uBezelShine * slant * max(1.0 + css / 1.4, 0.0));
+  mask *= cover;
+  vec4 fg = uTab.x > 0.0 ? vec4(0.0) : texture(uFront, fc / uSize) * mask * uFrost * uTextured;
+  outColor = fg + mix(outside, vec4(clamp(glass, 0.0, 1.0), 1.0), mask) * (1.0 - fg.a);
+}
+`
+
 /** Phones, tablets and small computers. */
 const isSmall = () => matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4
 
 export type GlassRenderer = 'auto' | 'webgl' | 'css'
 let renderer: GlassRenderer = 'auto'
-/** Whether this browser draws glass with WebGL, once that is known. */
-let allowed: boolean | undefined
+/** How this browser draws glass with WebGL, once that is known. */
+let way: 'full' | 'simple' | undefined
 /**
- * What draws the glass. `auto` (the default): WebGL, and the plain CSS look where WebGL would hold
- * the page up (see `glassContext`). `webgl`: WebGL wherever there is any. `css`: the CSS look
- * everywhere. To be called before the first glass is on the page.
+ * What draws the glass. `auto` (the default): WebGL, and a small program where the full one would
+ * hold the page up (see `glassContext`). `webgl`: the full one wherever there is WebGL. `css`: the
+ * plain CSS look everywhere. To be called before the first glass is on the page.
  */
 export function setGlassRenderer(how: GlassRenderer) {
   renderer = how
-  allowed = undefined
+  way = undefined
 }
 /**
- * A WebGL2 context to draw glass with, or null: the CSS look. There is none
- * - in a browser that draws WebGL without a graphics chip: a frame's work takes it seconds;
- * - on a phone or a small computer whose browser cannot compile shaders beside the page (it lacks
- *   KHR_parallel_shader_compile). There each program is made on the thread that paints the screen,
- *   which stands still meanwhile, scrolling included: 0.3 to 3 s for each on a Galaxy A54.
+ * A WebGL2 context to draw glass with, or null: the CSS look. A browser that draws WebGL without a
+ * graphics chip gets none: a frame's work takes it seconds.
+ *
+ * On a phone or a small computer whose browser cannot compile shaders beside the page (it lacks
+ * KHR_parallel_shader_compile), each program is made on the thread that paints the screen, which
+ * stands still meanwhile, scrolling included: 0.3 to 3 s for each on a Galaxy A54. There only the
+ * engine gets a context (`engine`), and draws with SIMPLE. What has a renderer of its own (Slider,
+ * Switch, Checkbox, the wave) keeps its CSS look.
  */
-export function glassContext(canvas: HTMLCanvasElement, how: WebGLContextAttributes): WebGL2RenderingContext | null {
-  if (renderer === 'css' || allowed === false) return null
+export function glassContext(canvas: HTMLCanvasElement, how: WebGLContextAttributes, engine = false): WebGL2RenderingContext | null {
+  if (renderer === 'css' || (way === 'simple' && !engine)) return null
   const gl = canvas.getContext('webgl2', { ...how, failIfMajorPerformanceCaveat: renderer === 'auto' }) as WebGL2RenderingContext | null
-  if (gl && allowed === undefined) {
-    allowed = renderer === 'webgl' || !!gl.getExtension('KHR_parallel_shader_compile') || !isSmall()
-    if (!allowed) {
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-      return null
-    }
+  if (gl) way ??= renderer === 'webgl' || gl.getExtension('KHR_parallel_shader_compile') || !isSmall() ? 'full' : 'simple'
+  if (gl && way === 'simple' && !engine) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return null
   }
   return gl
 }
+/** Glass is drawn with SIMPLE here: effects over the whole page, with programs of their own, are not played. */
+export const simpleGlass = () => !!getGlassEngine() && way === 'simple'
 
 /**
  * Whether a program that was just linked has finished compiling, without waiting for it: asked of the
@@ -2446,8 +2673,9 @@ export function shaderReady(gl: WebGL2RenderingContext, program: WebGLProgram): 
 
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
-  const gl = glassContext(glCanvas, { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
+  const gl = glassContext(glCanvas, { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false }, true)
   if (!gl) return null
+  const simple = way === 'simple'
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null
@@ -2856,7 +3084,7 @@ function createEngine(): GlassEngine | null {
    * rounded as it was only beside the code of the frost's own pass. (Where a program cannot compile
    * beside the page it holds it up, and by far the most of that is for parts no glass there has: so it is the same there.)
    */
-  const whole = (need: number) => need | (need & FACED ? PARTS.face : PARTS.lit) | (need & PARTS.frame ? PARTS.lit : 0) | (need & PARTS.bend ? PARTS.pass : 0)
+  const whole = (need: number) => simple ? PARTS.lit | (need & PARTS.tab) | (need & DEAR ? PARTS.blob : 0) : need | (need & FACED ? PARTS.face : PARTS.lit) | (need & PARTS.frame ? PARTS.lit : 0) | (need & PARTS.bend ? PARTS.pass : 0)
   /** The parts a pixel pays for even where they do nothing (the shape is worked out many times over): the others cost only their compiling. */
   const DEAR = PARTS.drops | PARTS.blob | PARTS.near
   /** A program in use, and what is kept of it: where its uniforms are and what they hold. `reads`: it is set to read a frost that was kept (KEEP). `warm`: it has drawn. */
@@ -2879,7 +3107,7 @@ function createEngine(): GlassEngine | null {
   const start = (parts: number) => {
     const known = programs.get(parts)
     if (known) return known
-    const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', `\n${DEFINES.map((name, i) => (parts & (1 << i) ? `#define ${name}\n` : '')).join('')}`))
+    const shader = compile(gl.FRAGMENT_SHADER, simple ? SIMPLE.replace('\n', `\n${parts & PARTS.blob ? '#define SHAPES\n' : ''}${parts & PARTS.tab ? '#define TAB\n' : ''}`) : FRAGMENT.replace('\n', `\n${DEFINES.map((name, i) => (parts & (1 << i) ? `#define ${name}\n` : '')).join('')}`))
     const started = gl.createProgram()
     if (!shader || !started) return undefined
     gl.attachShader(started, vs)
@@ -2973,6 +3201,7 @@ function createEngine(): GlassEngine | null {
   }
   /** How many device px a texel of this lens's frost covers, worked out in a pass of its own (FROST_PASS); 0: it has none. */
   const passOf = (m: GlassLens, dpr: number) => {
+    if (simple) return 0
     const r = m.refraction
     const sigma = r && !m.blob?.material ? Math.max(0, r.blur ?? 0) * Math.min(1, Math.max(0.05, m.tune?.frostEdge ?? 1)) * dpr : 0
     const texel = sigma >= FROST_PASS.sigma && 4 * m.hx * m.hy * dpr * dpr >= FROST_PASS.area ? Math.min(FROST_PASS.most, Math.floor(sigma / FROST_PASS.texel)) : 0
@@ -4274,7 +4503,7 @@ function createEngine(): GlassEngine | null {
     const mirror = m.strength * Math.max(0, m.tune?.mirror ?? 1) * clear
     /** The face's own light reads the surroundings, further out than the kit's. */
     const faceLit = !!m.face && m.face.kitLight === undefined
-    const f = faceLit || mirror > 1e-3 ? m.reflection : undefined
+    const f = !simple && (faceLit || mirror > 1e-3) ? m.reflection : undefined
     if (refresh && m.reflection && !f) {
       const idle = mirrored.get(v)
       if (idle) idle.due = true
@@ -4415,7 +4644,8 @@ function createEngine(): GlassEngine | null {
     set('uBezel', bezel ? bezel.depth / unit : 0, bezel ? bezel.bend / unit : 0, bezel ? clamp(bezel.zoom ?? 1, 0.25, 8) : 1, bezel ? Math.max(0, bezel.split ?? 0) : 0)
     set('uBezelShine', bezel ? clamp(bezel.shine ?? 0) : 0)
     const face = m.face
-    if (face || r?.tab || m.frame) {
+    // (SIMPLE draws glass with a face and without: what the last glass had is taken back.)
+    if (simple || face || r?.tab || m.frame) {
       const frame = m.frame
       set('uFrame', frame?.shine ?? 0, frame?.sheen ?? 0, frame?.hairline ?? 0, frame?.hairlineCap ?? 0)
       set('uFrameOn', clamp(frame?.body ?? 0), frame ? 1 : 0)

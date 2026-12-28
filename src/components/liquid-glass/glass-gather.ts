@@ -40,7 +40,7 @@
 // COPY THIS FILE VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
 import { drawDom } from './dom-snapshot'
-import { clamp, getGlassEngine, glassContext, shaderReady, surfaceColorOf } from './engine'
+import { clamp, getGlassEngine, glassContext, shaderReady, simpleGlass, surfaceColorOf } from './engine'
 
 /**
  * The lean and the ripple. `span` is the length the field is measured by, in CSS px (glimm: the
@@ -723,7 +723,7 @@ function play(
 export function canGather() {
   if (typeof window === 'undefined' || document.hidden) return false
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-  if (!getGlassEngine()) return false
+  if (!getGlassEngine() || simpleGlass()) return false
   asked = true
   return !!fieldOf()
 }

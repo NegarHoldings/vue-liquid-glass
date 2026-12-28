@@ -9,6 +9,17 @@ export type Release = { version: string; date?: string; title?: L; changes: Chan
 // From 4.0.8 on the versions are this library's own. Those from 1.0 to 4.0.7 are Liquid Glass UI's (React), the 0.1 ones are from before it followed them.
 export const releases: Release[] = [
   {
+    version: '4.0.10',
+    date: '2026-12-28',
+    title: { en: "Real glass again on phones that had lost it." },
+    changes: [
+      { kind: 'improved', vue: true,
+        en: "Phones and small computers whose browser cannot compile shaders in the background draw real glass again, with one small shader: it is there in about a tenth of a second on a Galaxy A54, where the full one took two. It bends, frosts and melts as before; the rim mirrors nothing there, and Slider, Switch and Checkbox keep their CSS look." },
+      { kind: 'improved', vue: true,
+        en: "`setGlassRenderer('webgl')` asks for the full shader everywhere, `'css'` for the plain look." },
+    ],
+  },
+  {
     version: '4.0.9',
     date: '2026-12-28',
     title: { en: "As smooth as a plain page on phones." },

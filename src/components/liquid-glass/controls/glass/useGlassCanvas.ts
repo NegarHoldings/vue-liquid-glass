@@ -35,7 +35,8 @@ export function useGlassCanvas(spec: () => GlassViewSpec) {
       handle = view
       ready.value = !gone
     }).catch(error => {
-      console.warn('Liquid glass renderer unavailable', error)
+      // (Where there is no WebGL for it, the CSS look is what is meant to be there.)
+      if (error?.message !== 'WebGL2 is not available') console.warn('Liquid glass renderer unavailable', error)
       if (!disposed) ready.value = false
     })
   })

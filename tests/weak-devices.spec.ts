@@ -2,13 +2,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Notes every shader the page makes and every WebGL draw. */
 const watch = (page: Page, { beside = true, caveat = false } = {}) => page.addInitScript(({ beside, caveat }) => {
-  const w = window as unknown as { shaders: string[]; draws: number }
+  const w = window as unknown as { shaders: string[]; small: string[]; draws: number }
   w.shaders = []
+  w.small = []
   w.draws = 0
   const P = WebGL2RenderingContext.prototype
   const { shaderSource, drawArrays, getExtension } = P
   P.shaderSource = function (s, text) {
     if (text.includes('uFrostPic')) w.shaders.push([...text.matchAll(/^#define ([A-Z]+)$/gm)].map(it => it[1]).join(' '))
+    else if (text.includes('void main') && !text.includes('gl_Position')) w.small.push(text.includes('uFaceBend') ? 'glass' : 'other')
     return shaderSource.call(this, s, text)
   }
   P.drawArrays = function (...a) { w.draws++; return drawArrays.apply(this, a) }
@@ -20,7 +22,7 @@ const watch = (page: Page, { beside = true, caveat = false } = {}) => page.addIn
     } as typeof get
   }
 }, { beside, caveat })
-const seen = (page: Page) => page.evaluate(() => { const w = window as unknown as { shaders: string[]; draws: number }; return { shaders: w.shaders, draws: w.draws } })
+const seen = (page: Page) => page.evaluate(() => { const w = window as unknown as { shaders: string[]; small: string[]; draws: number }; return { shaders: w.shaders, small: w.small, draws: w.draws } })
 
 test('a browser that cannot compile beside the page makes only the parts its glass needs', async ({ page }) => {
   await watch(page, { beside: false })
@@ -55,7 +57,7 @@ test('on a phone the landing draws nothing once the light has risen', async ({ b
   await context.close()
 })
 
-test('a phone that cannot compile beside the page gets no shader at all, and everything works', async ({ browser, baseURL }) => {
+test('a phone that cannot compile beside the page draws real glass with small shaders only, and everything works', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
   const errors: string[] = []
@@ -69,7 +71,11 @@ test('a phone that cannot compile beside the page gets no shader at all, and eve
   })).toBeGreaterThan(50)
   await page.evaluate(() => scrollTo(0, 2000))
   await page.waitForTimeout(1500)
+  // (Nothing but the engine's own: no effect or control brings a program along.)
+  expect((await seen(page)).small.filter(it => it !== 'glass')).toEqual([])
+  expect((await seen(page)).small.length).toBeLessThan(5)
   await page.goto('/docs/tabs')
+  await expect(page.locator('[data-glass-ready]').first()).toBeAttached()
   await page.locator('[role=tab]').nth(1).tap()
   await expect(page.locator('[role=tab]').nth(1)).toHaveAttribute('aria-selected', 'true')
   await page.goto('/docs/dialog')
@@ -80,17 +86,15 @@ test('a phone that cannot compile beside the page gets no shader at all, and eve
   const was = await toggle.getAttribute('aria-checked')
   await toggle.tap()
   await expect(toggle).not.toHaveAttribute('aria-checked', was!)
-  const now = await seen(page)
-  expect(now.shaders).toEqual([])
-  expect(now.draws).toBe(0)
+  expect((await seen(page)).shaders).toEqual([])
   expect(errors).toEqual([])
   await context.close()
 })
 
-test('glass is not drawn while a phone scrolls the page, and goes on afterwards', async ({ browser, baseURL }) => {
+for (const beside of [true, false]) test(`glass is not drawn while a phone scrolls the page, and goes on afterwards (${beside ? 'full' : 'small'} shader)`, async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
-  await watch(page)
+  await watch(page, { beside })
   await page.goto('/docs/button')
   await expect.poll(async () => (await seen(page)).draws).toBeGreaterThan(0)
   await page.waitForTimeout(1500)
@@ -106,5 +110,32 @@ test('glass is not drawn while a phone scrolls the page, and goes on afterwards'
   })
   expect(during).toBe(0)
   await expect(page.locator('[data-glass-ready]').first()).toBeAttached()
+  await context.close()
+})
+
+test('with the small shader, clear glass takes nothing from the frosted glass drawn before it', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await watch(page, { beside: false })
+  // How wide the bezel of the face is (`uFaceBend`), for every draw: 0 = glass without a face.
+  await page.addInitScript(() => {
+    const w = window as unknown as { faces: number[] }
+    w.faces = []
+    const P = WebGL2RenderingContext.prototype
+    const { getUniformLocation, uniform4f, drawArrays } = P
+    const at = new WeakSet<WebGLUniformLocation>()
+    let bezel = 0
+    P.getUniformLocation = function (program, name) { const it = getUniformLocation.call(this, program, name); if (it && name === 'uFaceBend') at.add(it); return it }
+    P.uniform4f = function (it, ...v) { if (it && at.has(it)) bezel = v[0]; return uniform4f.call(this, it, ...v) }
+    P.drawArrays = function (...a) { w.faces.push(bezel); return drawArrays.apply(this, a) }
+  })
+  await page.goto('/docs/tabs')
+  await expect(page.locator('[data-glass-ready]').first()).toBeAttached()
+  await page.waitForTimeout(1000)
+  await page.getByText('Year', { exact: true }).first().tap()
+  await page.waitForTimeout(800)
+  const faces = await page.evaluate(() => (window as unknown as { faces: number[] }).faces)
+  expect(faces.filter(it => it > 0).length, 'the bar').toBeGreaterThan(0)
+  expect(faces.filter(it => it === 0).length, 'its lens').toBeGreaterThan(0)
   await context.close()
 })
