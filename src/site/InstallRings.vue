@@ -10,9 +10,9 @@ const props = defineProps<{ pill?: HTMLElement }>()
 const canvas = ref<HTMLCanvasElement>(), ready = ref(false)
 const LIFE = 2100
 let start: ((x?: number, y?: number) => void) | undefined
-/** Made on a weak device by the first press, elsewhere as the section comes near. Until then the page's own rings are there. */
+/** Made as the section comes near. Until then, and for good on a weak device, the page's own rings are there. */
 let make: (() => void) | undefined
-defineExpose({ send: (x?: number, y?: number) => { make?.(); start?.(x, y) }, ready })
+defineExpose({ send: (x?: number, y?: number) => { if (!lite()) make?.(); start?.(x, y) }, ready })
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`

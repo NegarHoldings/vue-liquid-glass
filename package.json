@@ -1,6 +1,6 @@
 {
   "name": "nuxt-vue-liquid-glass",
-  "version": "4.0.8",
+  "version": "4.0.9",
   "description": "Liquid Glass UI for Vue 3, with WebGL2 refraction and Nuxt SSR support",
   "keywords": ["vue", "vue3", "nuxt", "liquid-glass", "glassmorphism", "webgl", "ui-components", "shadcn-vue", "tailwindcss"],
   "type": "module",

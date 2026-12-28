@@ -117,6 +117,9 @@ function lift(e: PointerEvent) {
   still = e.pointerType === 'mouse' ? 0 : -2
 }
 
+const idle = (run: () => void) => typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout: 1000 }) : run()
+let ahead = 0
+let onScrollEnd: (() => void) | undefined
 onMounted(() => {
   const el = row.value!
   addEventListener('pointerup', lift)
@@ -125,6 +128,20 @@ onMounted(() => {
   const size = new ResizeObserver(measure)
   size.observe(el)
   const near = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { close = true; place(); near.disconnect() } }, { rootMargin: '75% 0px' })
+  if (lite()) {
+    // One at a time while nothing else goes on, so that none has to be made in the middle of a scroll.
+    let scrolled = 0
+    const note = () => { scrolled = performance.now() }
+    const more = () => {
+      const quiet = performance.now() - scrolled > 400
+      const i = shown.value.indexOf(false)
+      if (quiet && i >= 0) shown.value[i] = true
+      if (i >= 0) ahead = window.setTimeout(() => idle(more), quiet ? 120 : 400)
+    }
+    addEventListener('scroll', note, { passive: true })
+    ahead = window.setTimeout(() => idle(more), 1500)
+    onScrollEnd = () => { removeEventListener('scroll', note); clearTimeout(ahead) }
+  }
   near.observe(el)
   const view = new IntersectionObserver((all) => {
     const e = all.at(-1)
@@ -132,12 +149,13 @@ onMounted(() => {
     if (seen === e!.isIntersecting) return
     seen = e!.isIntersecting
     cancelAnimationFrame(id)
-    if (seen && !calm()) { last = performance.now(); id = requestAnimationFrame(frame) }
+    // (A finger scrolls the row by itself: there is nothing to do on each frame.)
+    if (seen && !calm() && !lite()) { last = performance.now(); id = requestAnimationFrame(frame) }
   }, { threshold: [0, 0.5] })
   view.observe(el)
   stop = () => { removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift); size.disconnect(); near.disconnect(); view.disconnect(); cancelAnimationFrame(id) }
 })
-onBeforeUnmount(() => stop?.())
+onBeforeUnmount(() => { stop?.(); onScrollEnd?.() })
 </script>
 
 <template>

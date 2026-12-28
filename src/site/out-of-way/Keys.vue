@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Tabs and the keys that move them. Shows itself once when it comes into view, then waits for the visitor. */
 import { GlassTabs } from '../../components/liquid-glass/glass-tabs'
+import { lite } from '../lite'
 import { calm, useSeen, wait } from './kit'
 const options = [{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]
 const days = options.map(o => o.value), day = ref('day'), down = ref(''), root = ref<HTMLElement>()
@@ -13,7 +14,7 @@ async function press(key: string) {
   down.value = ''
 }
 useSeen(root, async () => {
-  if (calm()) return
+  if (calm() || lite()) return
   for (const key of ['→', '→', '←']) { await wait(800); if (mine || gone) return; await press(key) }
 })
 const real = (e: KeyboardEvent) => { const k = { ArrowLeft: '←', ArrowRight: '→' }[e.key]; mine = true; if (k) down.value = k }

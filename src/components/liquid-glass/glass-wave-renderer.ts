@@ -39,6 +39,7 @@
      clear, so the page underneath is the real thing, sharp and interactive,
      and the colour is laid straight over it. */
 
+import { glassContext, shaderReady } from './engine'
 import { COVER_ZONE, LUMPS, oklab, type Front, type WaveStyle } from './glass-wave-model'
 
 const VERT = `#version 300 es
@@ -534,7 +535,7 @@ export class WaveRenderer {
   private blur: ReturnType<typeof program>
   private copy: ReturnType<typeof program>
   private dot: ReturnType<typeof program>
-  private beside: KHR_parallel_shader_compile | null
+  private states: (() => boolean)[] = []
   private screens: Record<ScreenSlot, Screen | null> = { content: null, revealed: null }
   private blank: WebGLTexture | null = null
   private sizePt = { w: 1, h: 1 }
@@ -554,30 +555,29 @@ export class WaveRenderer {
     options: RendererOptions = {},
   ) {
     this.alpha = !!options.alpha
-    const gl = canvas.getContext('webgl2', {
+    const gl = glassContext(canvas, {
       antialias: false,
       premultipliedAlpha: true,
       alpha: this.alpha,
       depth: false,
       stencil: false,
       preserveDrawingBuffer: false,
-      failIfMajorPerformanceCaveat: true,
     })
     this.ok = !!gl
     this.gl = gl as WebGL2RenderingContext
     if (!gl) {
       this.quad = this.dots = null as unknown as WebGLBuffer
       this.main = this.blur = this.copy = this.dot = null as unknown as ReturnType<typeof program>
-      this.beside = null
       return
     }
     // (Asked for before anything is compiled: only then does a browser say when a program is ready
     // without waiting for it, and Safari compile beside the page at all.)
-    this.beside = gl.getExtension('KHR_parallel_shader_compile')
+    gl.getExtension('KHR_parallel_shader_compile')
     this.main = program(gl, VERT, MAIN_FRAG)
     this.blur = program(gl, VERT, BLUR_FRAG)
     this.copy = program(gl, VERT, COPY_FRAG)
     this.dot = program(gl, DOT_VERT, DOT_FRAG)
+    this.states = [this.main, this.blur, this.copy, this.dot].map((it) => shaderReady(gl, it.p))
     this.quad = gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
@@ -586,11 +586,9 @@ export class WaveRenderer {
     gl.flush()
   }
 
-  /** Ours: the programs have compiled, beside the page, or the browser cannot say so without
-      waiting for them. */
+  /** Ours: the programs have compiled. */
   get compiled(): boolean {
-    const beside = this.beside
-    return !beside || [this.main, this.blur, this.copy, this.dot].every((it) => this.gl.getProgramParameter(it.p, beside.COMPLETION_STATUS_KHR))
+    return this.states.every((it) => it())
   }
 
   /** Ours: waits for the programs, and throws if one of them could not be made. To be called before

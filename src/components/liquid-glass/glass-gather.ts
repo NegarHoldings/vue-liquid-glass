@@ -40,7 +40,7 @@
 // COPY THIS FILE VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
 import { drawDom } from './dom-snapshot'
-import { clamp, getGlassEngine, surfaceColorOf } from './engine'
+import { clamp, getGlassEngine, glassContext, shaderReady, surfaceColorOf } from './engine'
 
 /**
  * The lean and the ripple. `span` is the length the field is measured by, in CSS px (glimm: the
@@ -237,7 +237,7 @@ let asked = false
 type Begun = Pick<Field, 'canvas' | 'gl' | 'picture' | 'ctx'> & {
   program: WebGLProgram
   shaders: WebGLShader[]
-  /** The program has compiled, or the browser cannot say so without waiting for it. */
+  /** The program has compiled. */
   finished: () => boolean
 }
 let begun: Begun | null | undefined
@@ -249,13 +249,13 @@ function begin(): Begun | null {
   const canvas = document.createElement('canvas')
   // (As small as it can be until a lean gives it its size.)
   canvas.width = canvas.height = 1
-  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
+  const gl = glassContext(canvas, { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   const picture = document.createElement('canvas')
   const ctx = picture.getContext('2d')
   if (!gl || !ctx) return null
   // Asked for before anything is compiled: only then does a browser say when a program is ready
   // without waiting for it (and Safari compile beside the page at all).
-  const beside = gl.getExtension('KHR_parallel_shader_compile')
+  gl.getExtension('KHR_parallel_shader_compile')
   const compile = (type: number, source: string) => {
     const shader = gl.createShader(type)
     if (!shader) return null
@@ -270,6 +270,7 @@ function begin(): Begun | null {
   gl.attachShader(program, vs)
   gl.attachShader(program, fs)
   gl.linkProgram(program)
+  const finished = shaderReady(gl, program)
   // Without it the compiling would wait for the next thing asked of the GPU.
   gl.flush()
   // A context the GPU took back draws nothing, and gets no second try. (One that was only made
@@ -278,7 +279,7 @@ function begin(): Begun | null {
     running?.end()
     field = begun = asked ? null : undefined
   })
-  begun = { canvas, gl, picture, ctx, program, shaders: [vs, fs], finished: () => !beside || !!gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR) }
+  begun = { canvas, gl, picture, ctx, program, shaders: [vs, fs], finished }
   return begun
 }
 

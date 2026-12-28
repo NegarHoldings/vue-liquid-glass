@@ -22,7 +22,7 @@ export const blocks: Record<string, Block[]> = {
       t("**Free at rest.** The render loop runs only while a spring moves and stops completely when nothing does."),
     ] },
     { type: 'h', text: t("Browser support") },
-    { type: 'p', text: t("The glass needs WebGL2, which current desktop and mobile browsers have. Without it, or before the first frame, every component keeps its plain CSS look: never a blank box. With reduced motion the springs stand still and the badge text stops.") },
+    { type: 'p', text: t("The glass needs WebGL2, which current desktop and mobile browsers have. Without it, or before the first frame, every component keeps its plain CSS look: never a blank box. So it does where WebGL would hold the page up: without a graphics chip, and on phones and small computers whose browser cannot compile shaders in the background. `setGlassRenderer('css')` or `setGlassRenderer('webgl')`, called before the first glass is on the page, decides it yourself. With reduced motion the springs stand still and the badge text stops.") },
     { type: 'h', text: t("The one rule") },
     { type: 'p', text: t("Leave the engine as it is. The look lives in the exact shader constants and spring values. Customise through props and class names, never by editing the engine.") },
   ],

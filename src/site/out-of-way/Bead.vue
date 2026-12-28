@@ -186,7 +186,8 @@ onMounted(() => {
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] })
   const view = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; if (!seen) hush() })
   view.observe(root.value!)
-  const on = (e: Event) => { if (seen) touched(e) }
+  // (On a weak device a finger that scrolls the page would set it going each time.)
+  const on = (e: Event) => { if (seen && !lite()) touched(e) }
   addEventListener('pointerdown', on)
   addEventListener('keydown', on)
   document.addEventListener('visibilitychange', away)
@@ -203,7 +204,7 @@ onMounted(() => {
     cancelAnimationFrame(id)
   }
 })
-useSeen(root, () => setTimeout(() => { if (!quiet) kick(-620) }, 300))
+useSeen(root, () => setTimeout(() => { if (!quiet && !lite()) kick(-620) }, 300))
 onBeforeUnmount(() => stop?.())
 </script>
 

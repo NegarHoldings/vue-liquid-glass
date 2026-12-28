@@ -59,8 +59,31 @@ void main() {
   color = vec4(c + (hash(gl_FragCoord.xy) - .5) / 200., 1.);
 }`
 
+/** A weak device runs no shader for it: it has a picture of the risen light, which the style below shows from the first paint on. It is drawn here too, as glass reads what is behind it from the canvas. */
+function picture(el: HTMLCanvasElement) {
+  const root = document.documentElement, g = el.getContext('2d')
+  const show = async () => {
+    const url = getComputedStyle(el).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
+    if (!g || !url) return
+    const it = new Image()
+    it.src = url
+    await it.decode().catch(() => {})
+    if (!it.naturalWidth) return
+    el.width = it.naturalWidth
+    el.height = it.naturalHeight
+    g.drawImage(it, 0, 0)
+  }
+  const themed = new MutationObserver(show)
+  themed.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+  stop = () => themed.disconnect()
+  void show()
+}
+let stop: (() => void) | undefined
+onBeforeUnmount(() => stop?.())
+
 onMounted(() => {
   const el = canvas.value!
+  if (lite()) return picture(el)
   // Kept after each frame, as the slide's glass reads what is behind it from here.
   const how: WebGLContextAttributes = { alpha: false, antialias: false, preserveDrawingBuffer: true }
   let gl = el.getContext('webgl2', { ...how, failIfMajorPerformanceCaveat: true }) as WebGL2RenderingContext | null
@@ -100,7 +123,7 @@ onMounted(() => {
     gl.uniform1f(u.ratio, el.width / (el.clientWidth || 1))
     gl.uniform1f(u.dark, root.dataset.theme === 'dark' ? 1 : 0)
     gl.uniform1f(u.time, t)
-    gl.uniform1f(u.rise, still.matches || slow ? 1 : 1 - (1 - Math.min(1, t / 2.2)) ** 4)
+    gl.uniform1f(u.rise, still.matches || lite() ? 1 : 1 - (1 - Math.min(1, t / 2.2)) ** 4)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   /** Late frames while the light rises: the page is too much for this device. */
@@ -126,7 +149,8 @@ onMounted(() => {
   const run = () => {
     cancelAnimationFrame(frame)
     last = 0
-    if (seen && !still.matches && !slow) frame = requestAnimationFrame(loop)
+    // (A weak device draws one picture of it, and the page fades that in.)
+    if (seen && !still.matches && !lite()) frame = requestAnimationFrame(loop)
     else draw()
   }
   const point = (e: PointerEvent) => {
@@ -174,4 +198,17 @@ onMounted(() => {
 })
 </script>
 
-<template><canvas ref="canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 size-full bg-(image:--hero-light) bg-size-[100%_100%]" /></template>
+<template><canvas ref="canvas" aria-hidden="true" class="hero-light pointer-events-none absolute inset-0 size-full bg-(image:--hero-light) bg-size-[100%_100%]" /></template>
+
+<style>
+[data-lite] .hero-light { background-image: url(/hero/wide-light.webp) }
+[data-lite][data-theme=dark] .hero-light { background-image: url(/hero/wide-dark.webp) }
+@media (max-aspect-ratio: 1) {
+  [data-lite] .hero-light { background-image: url(/hero/tall-light.webp) }
+  [data-lite][data-theme=dark] .hero-light { background-image: url(/hero/tall-dark.webp) }
+}
+/* A weak device does not draw the light as it rises: its one picture comes up as a layer, which costs a frame nothing. */
+[data-lite]:not([data-entered]) .hero-light { animation: hero-light 1.1s ease-out both }
+@keyframes hero-light { from { opacity: 0; transform: translateY(6%) } }
+@media (prefers-reduced-motion: reduce) { .hero-light { animation: none !important } }
+</style>

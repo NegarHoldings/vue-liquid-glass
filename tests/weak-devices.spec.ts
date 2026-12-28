@@ -54,3 +54,57 @@ test('on a phone the landing draws nothing once the light has risen', async ({ b
   expect(await page.evaluate(() => document.getAnimations().filter(it => it.playState === 'running' && (it as CSSAnimation).animationName === 'glass-spin').length)).toBe(0)
   await context.close()
 })
+
+test('a phone that cannot compile beside the page gets no shader at all, and everything works', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await watch(page, { beside: false })
+  await page.goto('/')
+  // The hero has its picture: not a blank canvas.
+  await expect.poll(() => page.locator('.hero-light').evaluate((c: HTMLCanvasElement) => {
+    const pixels = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data
+    return pixels ? new Set(pixels).size : 0
+  })).toBeGreaterThan(50)
+  await page.evaluate(() => scrollTo(0, 2000))
+  await page.waitForTimeout(1500)
+  await page.goto('/docs/tabs')
+  await page.locator('[role=tab]').nth(1).tap()
+  await expect(page.locator('[role=tab]').nth(1)).toHaveAttribute('aria-selected', 'true')
+  await page.goto('/docs/dialog')
+  await page.locator('[data-glass-host][aria-haspopup=dialog]').first().tap()
+  await expect(page.getByRole('dialog').first()).toBeVisible()
+  await page.goto('/docs/switch')
+  const toggle = page.getByRole('switch').last()
+  const was = await toggle.getAttribute('aria-checked')
+  await toggle.tap()
+  await expect(toggle).not.toHaveAttribute('aria-checked', was!)
+  const now = await seen(page)
+  expect(now.shaders).toEqual([])
+  expect(now.draws).toBe(0)
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('glass is not drawn while a phone scrolls the page, and goes on afterwards', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await watch(page)
+  await page.goto('/docs/button')
+  await expect.poll(async () => (await seen(page)).draws).toBeGreaterThan(0)
+  await page.waitForTimeout(1500)
+  const during = await page.evaluate(async () => {
+    const w = window as unknown as { draws: number }
+    const frame = () => new Promise(done => requestAnimationFrame(done))
+    scrollBy(0, 20)
+    await frame()
+    await frame()
+    const before = w.draws
+    for (let i = 0; i < 60; i++) { scrollBy(0, 20); await frame() }
+    return w.draws - before
+  })
+  expect(during).toBe(0)
+  await expect(page.locator('[data-glass-ready]').first()).toBeAttached()
+  await context.close()
+})

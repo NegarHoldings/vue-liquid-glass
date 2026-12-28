@@ -2386,10 +2386,67 @@ void main() {
 }
 `
 
+/** Phones, tablets and small computers. */
+const isSmall = () => matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4
+
+export type GlassRenderer = 'auto' | 'webgl' | 'css'
+let renderer: GlassRenderer = 'auto'
+/** Whether this browser draws glass with WebGL, once that is known. */
+let allowed: boolean | undefined
+/**
+ * What draws the glass. `auto` (the default): WebGL, and the plain CSS look where WebGL would hold
+ * the page up (see `glassContext`). `webgl`: WebGL wherever there is any. `css`: the CSS look
+ * everywhere. To be called before the first glass is on the page.
+ */
+export function setGlassRenderer(how: GlassRenderer) {
+  renderer = how
+  allowed = undefined
+}
+/**
+ * A WebGL2 context to draw glass with, or null: the CSS look. There is none
+ * - in a browser that draws WebGL without a graphics chip: a frame's work takes it seconds;
+ * - on a phone or a small computer whose browser cannot compile shaders beside the page (it lacks
+ *   KHR_parallel_shader_compile). There each program is made on the thread that paints the screen,
+ *   which stands still meanwhile, scrolling included: 0.3 to 3 s for each on a Galaxy A54.
+ */
+export function glassContext(canvas: HTMLCanvasElement, how: WebGLContextAttributes): WebGL2RenderingContext | null {
+  if (renderer === 'css' || allowed === false) return null
+  const gl = canvas.getContext('webgl2', { ...how, failIfMajorPerformanceCaveat: renderer === 'auto' }) as WebGL2RenderingContext | null
+  if (gl && allowed === undefined) {
+    allowed = renderer === 'webgl' || !!gl.getExtension('KHR_parallel_shader_compile') || !isSmall()
+    if (!allowed) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      return null
+    }
+  }
+  return gl
+}
+
+/**
+ * Whether a program that was just linked has finished compiling, without waiting for it: asked of the
+ * program itself (its link status, a uniform, its first use) the page stands still until it has.
+ * Browsers with KHR_parallel_shader_compile say so. Elsewhere the GPU is given something that needs
+ * the program and that the page has no answer from (to validate it), and a mark behind that: it works
+ * in order, so once it has come past the mark the program is there.
+ */
+export function shaderReady(gl: WebGL2RenderingContext, program: WebGLProgram): () => boolean {
+  const beside = gl.getExtension('KHR_parallel_shader_compile')
+  if (beside) return () => !!gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR)
+  gl.validateProgram(program)
+  let mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  gl.flush()
+  return () => {
+    if (!mark) return true
+    if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost()) return false
+    gl.deleteSync(mark)
+    mark = null
+    return true
+  }
+}
+
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
-  // (A computer whose browser draws WebGL without its graphics chip takes seconds for what is a frame's work elsewhere, and the page stands still meanwhile: it gets the CSS look.)
-  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
+  const gl = glassContext(glCanvas, { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
@@ -2643,6 +2700,7 @@ function createEngine(): GlassEngine | null {
     gl.attachShader(mixing, shader)
     gl.bindAttribLocation(mixing, attr, 'a')
     gl.linkProgram(mixing)
+    states.set(mixing, shaderReady(gl, mixing))
     return (mixer = { program: mixing, at: null, fbo, sure: false })
   }
   /**
@@ -2806,6 +2864,8 @@ function createEngine(): GlassEngine | null {
   /** A program that has been started: `ready` once it has linked and been put in use, null if it could not be. `sync`: the GPU has its first draw behind it once this is signalled. */
   type Program = { parts: number; started: WebGLProgram; shader: WebGLShader; ready?: Drawing | null; sync?: WebGLSync | null }
   const programs = new Map<number, Program>()
+  /** Says of each program whether it has finished compiling (`shaderReady`). */
+  const states = new Map<WebGLProgram, () => boolean>()
   /** What each need is drawn with; asked anew when another program is ready. */
   const chosen = new Map<number, Drawing>()
   /** The program in use. */
@@ -2826,12 +2886,13 @@ function createEngine(): GlassEngine | null {
     gl.attachShader(started, shader)
     gl.bindAttribLocation(started, attr, 'a')
     gl.linkProgram(started)
+    states.set(started, shaderReady(gl, started))
     const p: Program = { parts, started, shader }
     programs.set(parts, p)
     return p
   }
-  /** It has finished compiling, or the browser cannot say so without waiting for it. */
-  const compiled = (program: WebGLProgram) => !beside || !!gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR)
+  /** It has finished compiling. */
+  const compiled = (program: WebGLProgram) => states.get(program)?.() ?? true
   const finished = (p: Program) => p.ready !== undefined || compiled(p.started)
   /** Puts a program that was started in use, and tells it once which texture unit holds what. Waits for it where it is still compiling. */
   const take = (p: Program) => {
@@ -3002,7 +3063,7 @@ function createEngine(): GlassEngine | null {
     return cold.find((p) => p.sync) ?? cold.find((p) => !lasts(p) && finished(p)) ?? cold.find((p) => !lasts(p)) ?? cold[0]
   }
   // (Not on a phone or a small computer: there the two are seconds of work for glass that may never come. It gets its own when it does.)
-  const small = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4
+  const small = isSmall()
   const toStart = () => (beside && !small ? LAST.filter((it) => !programs.has(it)) : [])
   /** Glass in sight still waits for a program of its own: nothing else is made until it has been drawn. (`held`: it did on the last frame.) */
   const holding = () => [...early.keys()].some((v) => v.visible)
@@ -3091,7 +3152,7 @@ function createEngine(): GlassEngine | null {
         const all = alike.reduce((sum, need) => sum | need, 0)
         if (alike.length && !lightest(all, (p) => p.ready !== null)) start(all)
       }
-      if (MIRROR.fade > 0) mixerOf()
+      if (MIRROR.fade > 0 && !small) mixerOf()
       // Without it the compiling would wait for the next thing asked of the GPU, on the first frame.
       gl.flush()
       // Glass that shares a program with a part it pays for in vain gets its own, where that costs the page nothing.
@@ -3131,7 +3192,7 @@ function createEngine(): GlassEngine | null {
   // (A finger that comes down does not count as an activation of the page until it lets go.)
   const touched = () => pressed || navigator.userActivation?.hasBeenActive !== false
   const comesWithPage = (v: GlassView) => {
-    if (!beside || touched() || v.parts?.includes('frame')) return false
+    if (touched() || v.parts?.includes('frame')) return false
     const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
     return !page?.loadEventEnd || performance.now() - page.loadEventEnd < HOLD.after
   }
@@ -4230,7 +4291,7 @@ function createEngine(): GlassEngine | null {
       if (!a) {
         // What mixes two pictures is made by the first picture at the latest (it is started with the
         // first program), and not on the frame a neighbour first changes colour.
-        if (MIRROR.fade > 0) mixerOf()
+        if (MIRROR.fade > 0 && !small) mixerOf()
         mirrored.set(
           v,
           (a = {
@@ -4296,7 +4357,8 @@ function createEngine(): GlassEngine | null {
         // goes on from what it shows on this frame. `live` glass takes one picture after another,
         // and goes from each to the next at an even pace, in the time between two.
         if (a.since && now - a.since >= a.over) settle(a)
-        const over = Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade)
+        // (On a phone it does: telling the two apart reads a picture back from the GPU, and the page waits for that.)
+        const over = small ? 0 : Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade)
         const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach
         const glanced = over > 0 ? glanceOf(around.canvas) : null
         if (same && glanced && a.glance && unlike(glanced, a.glance) && mixerOf()) {
@@ -4693,8 +4755,9 @@ function createEngine(): GlassEngine | null {
   let last = 0
   const frame = (now: number) => {
     raf = 0
-    if (density === 2) keepPace(now)
     if (dead) return
+    if (scrolls()) return
+    if (density === 2) keepPace(now)
     // A program that glass in sight waits for has finished compiling since the last frame. (Before
     // any glass is drawn: its pixel lands where the first of them does. What only glass out of
     // sight waits for has its turn later: see `follow`.)
@@ -4833,6 +4896,26 @@ function createEngine(): GlassEngine | null {
     const holds = early.size > 0 && holding()
     if (held && !holds) follow()
     held = holds
+  }
+  /**
+   * On a phone the page's scroll has the GPU to itself: at 120 frames a second there are 8 ms for
+   * each, and one glass drawn in it is a frame lost. Glass scrolls along as the picture it is, what
+   * comes into view has its CSS look, and all of it goes on `rest` ms after the last of the scroll.
+   */
+  const SCROLL = { rest: 140 }
+  let scrolled = -Infinity
+  let resting = 0
+  const onPageScroll = (e: Event) => {
+    if (e.target === document) scrolled = performance.now()
+  }
+  if (small) window.addEventListener('scroll', onPageScroll, { passive: true, capture: true })
+  const scrolls = () => {
+    const left = scrolled + SCROLL.rest - performance.now()
+    if (left <= 0) return false
+    last = paced = 0
+    clearTimeout(resting)
+    resting = window.setTimeout(wake, left + 1)
+    return true
   }
   const wake = () => {
     if (raf || dead) return
@@ -5152,6 +5235,8 @@ function createEngine(): GlassEngine | null {
     if (dead) return
     dead = true
     canRead = null
+    window.removeEventListener('scroll', onPageScroll, { capture: true })
+    clearTimeout(resting)
     for (const { v } of placed) delete (v.canvas as GlassCanvas).settle
     placed.length = 0
     for (const v of views) {

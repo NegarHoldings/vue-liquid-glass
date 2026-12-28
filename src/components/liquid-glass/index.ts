@@ -1,4 +1,5 @@
 // Portable Vue 3 entry point. No Nuxt runtime or auto-imports are required.
+export { setGlassRenderer, type GlassRenderer } from './engine'
 export { setGlassTempo, glassTempo, QUICK, type GlassTempo } from './engine'
 export * from './glass-layer'
 export { GlassSurfaceProvider, useGlassSurface, type GlassSurface } from './glass-surface'

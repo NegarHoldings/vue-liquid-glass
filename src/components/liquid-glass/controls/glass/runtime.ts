@@ -8,7 +8,7 @@
 // Plain WebGL2, no dependencies. It was written on three.js (WebGPURenderer on its WebGL
 // backend, the shader as a TSL node graph), and this draws the same pixels: FRAGMENT is the GLSL
 // three made of that graph, statement for statement, with its variables given names.
-import { HANDED_ON, LIGHT, stepSpring, type Spring } from '../../engine'
+import { glassContext, HANDED_ON, LIGHT, shaderReady, stepSpring, type Spring } from '../../engine'
 import type { LensState } from './physics'
 import { glassTokens, hexToRgb, type GlassThemeName, type GlassTokens } from './tokens'
 
@@ -431,7 +431,7 @@ async function createRuntime(first?: GlassViewSpec) {
   const tall = Math.round((first?.height ?? 1) * pixelRatio())
   glCanvas.width = Math.max(wide, 256)
   glCanvas.height = wide > 256 ? tall : Math.max(tall, 256)
-  const context = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
+  const context = glassContext(glCanvas, { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!context) throw new Error('WebGL2 is not available')
   const gl = context
   /** How tall the part of it is that is drawn on, from the bottom: as tall as the tallest control so far. */
@@ -444,6 +444,8 @@ async function createRuntime(first?: GlassViewSpec) {
   let shaders: WebGLShader[]
   /** Whether the program has been asked for (`ready`). */
   let linked = false
+  /** Whether it has finished compiling. */
+  let compiled = () => true
   /** Where each member of the Lens block starts, in floats, and the block as it is sent. */
   let at: Record<(typeof UNIFORMS)[number], number>
   let block = new Float32Array(0)
@@ -466,6 +468,7 @@ async function createRuntime(first?: GlassViewSpec) {
     gl.bindAttribLocation(program, 0, 'aPos')
     gl.bindAttribLocation(program, 1, 'aUv')
     gl.linkProgram(program)
+    compiled = shaderReady(gl, program)
     // Without it the compiling would wait for the next thing asked of the GPU.
     gl.flush()
     linked = false
@@ -824,9 +827,20 @@ async function createRuntime(first?: GlassViewSpec) {
   /** The controls this frame draws. */
   const due: View[] = []
 
+  /** The timer that looks whether the program is there, while controls wait for it. */
+  let awaiting = 0
+  const look = () => {
+    awaiting = compiled() ? 0 : window.setTimeout(look, 50)
+    if (awaiting) return
+    for (const v of views) v.dirty = true
+    wake()
+  }
   /** Has a view drawn with the others of this frame (`drawDue`), if there is anything new to show. */
   function present(v: View) {
-    if (!alive || !v.bgTex || !ready()) return
+    if (!alive || !v.bgTex) return
+    // (Every control has its CSS look until then.)
+    if (!linked && !compiled()) return void (awaiting ||= window.setTimeout(look, 50))
+    if (!ready()) return
     // The shared GL canvas only grows, and each view is drawn into the top-left corner of its
     // lowest glH rows. Sizing it to every view in turn gave it a new drawing buffer for each
     // control on each frame: the costliest call of a page with several controls.
