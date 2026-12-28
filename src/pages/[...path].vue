@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { docsPath } from '../site/i18n'
+import { docsPath, SITE_URL } from '../site/i18n'
+import { describe, HOME, imagePath, pageURL, SITE_NAME } from '../site/seo'
 import { useSite } from '../site/useSite'
 import { pages } from '../docs/content'
 import Landing from '../site/Landing.vue'
@@ -12,10 +13,22 @@ const home = path.value === '/'
 const changelog = path.value === '/changelog'
 const missing = !page && !home && !changelog
 if (missing && import.meta.server) setResponseStatus(404)
-const title = page?.title[locale.value] ?? (home ? ui.value.hero.title :
+const title = page?.title[locale.value] ?? (home ? HOME.title :
   changelog ? ui.value.changelog.title : ui.value.notFound.title)
-const description = page?.description[locale.value] ?? (changelog ? ui.value.changelog.description : ui.value.hero.search)
-useSeoMeta({ title, description, ogTitle: title + ' · Liquid Glass UI', ogDescription: description })
+const about = home ? HOME.description : describe(page?.description[locale.value] ?? (changelog ? ui.value.changelog.description : ui.value.notFound.body))
+const full = home ? title : title + ' · ' + SITE_NAME
+const image = SITE_URL + imagePath(path.value)
+useSeoMeta({ title, titleTemplate: home ? null : '%s · ' + SITE_NAME, description: about })
+if (missing) useSeoMeta({ robots: 'noindex' })
+else {
+  useHead({ link: [{ rel: 'canonical', href: pageURL(path.value) }] })
+  useSeoMeta({
+    ogType: home ? 'website' : 'article', ogSiteName: SITE_NAME, ogLocale: 'en_US', ogUrl: pageURL(path.value),
+    ogTitle: full, ogDescription: about,
+    ogImage: image, ogImageType: 'image/jpeg', ogImageWidth: 1280, ogImageHeight: 640, ogImageAlt: full,
+    twitterCard: 'summary_large_image', twitterTitle: full, twitterDescription: about, twitterImage: image, twitterImageAlt: full,
+  })
+}
 </script>
 
 <template>

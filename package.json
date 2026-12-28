@@ -35,6 +35,7 @@
   "scripts": {
     "dev": "npm run docs && nuxt dev",
     "docs": "node scripts/docs.mjs",
+    "og": "node scripts/og.mjs",
     "build:lib": "vite build --config vite.lib.ts && vue-tsc -p tsconfig.lib.json",
     "build": "npm run archive && npm run docs && nuxt build",
     "generate": "npm run archive && npm run docs && nuxt generate && node scripts/verify.mjs",

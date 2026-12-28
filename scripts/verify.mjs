@@ -3,7 +3,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { catalog, pages } from '../src/docs/content.ts'
 import { NO_DEPENDENCIES } from '../src/docs/guides.ts'
 import { releases } from '../src/docs/changelog.ts'
-import { docsPath, iconURL, siteBase } from '../src/site/i18n.ts'
+import { docsPath, iconURL, SITE_URL, siteBase } from '../src/site/i18n.ts'
+import { imagePath, pageURL } from '../src/site/seo.ts'
 
 const root = '.output/public'
 const base = siteBase(process.env.NUXT_APP_BASE_URL)
@@ -64,6 +65,20 @@ for (const p of pages) {
 }
 for (const slug of ['/', '/changelog']) {
   assert.ok(verifyHTML(slug.replace(/\/$/, '') + '/index.html').includes('<h1'), slug)
+}
+// What search engines and shared links read.
+const sitemap = read('/sitemap.xml')
+const seen = new Set()
+for (const path of ['/', '/changelog', ...pages.map(p => docsPath(p.slug))]) {
+  const html = read(path.replace(/\/$/, '') + '/index.html')
+  const meta = key => html.match(new RegExp('<meta (?:name|property)="' + key + '" content="([^"]*)"'))?.[1]
+  const about = meta('description')
+  assert.ok(about && about.length >= 50 && about.length <= 200 && !seen.has(about), path + ' description: ' + about)
+  seen.add(about)
+  assert.ok(html.includes('<link rel="canonical" href="' + pageURL(path) + '"'), path + ' canonical')
+  assert.equal(meta('og:image'), SITE_URL + imagePath(path), path)
+  assert.ok(meta('og:title') && meta('twitter:card') && existsSync(root + imagePath(path)), path + ' share image')
+  assert.ok(sitemap.includes('<loc>' + pageURL(path) + '</loc>'), path + ' sitemap')
 }
 const registry = JSON.parse(read('/r/index.json'))
 for (const slug of ['liquid-glass', ...catalog.map(p => p.slug)]) {

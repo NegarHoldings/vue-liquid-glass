@@ -5,7 +5,8 @@ import { catalog, pages } from '../src/docs/content.ts'
 import { archiveName, sections } from '../src/docs/guides.ts'
 import { releases } from '../src/docs/changelog.ts'
 import { blocksOf } from '../src/docs/page-blocks.ts'
-import { installCommand, siteBase, siteURL } from '../src/site/i18n.ts'
+import { docsPath, installCommand, SITE_URL, siteBase, siteURL } from '../src/site/i18n.ts'
+import { pageURL } from '../src/site/seo.ts'
 
 const baseURL = siteBase(process.env.NUXT_APP_BASE_URL)
 const download = existsSync('public/' + archiveName)
@@ -101,4 +102,7 @@ const title = '# Liquid Glass UI · Vue 3 · Nuxt'
 output('/llms.txt', title + '\n\n' + bullets(links))
 output('/llms-full.txt', title + '\n\n' + markdown.join('\n\n---\n\n'))
 output('/changelog.md', releases.map(r => '# v' + r.version + (r.date ? ' (' + r.date + ')' : '') + '\n\n' + bullets(r.changes.map(change => change.en + (change.vue ? ' (Vue)' : '')))).join('\n\n'))
+output('/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+  ['/', '/changelog', ...pages.map(p => docsPath(p.slug))].map(path => '  <url><loc>' + pageURL(path) + '</loc></url>').join('\n') + '\n</urlset>')
+output('/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + SITE_URL + '/sitemap.xml')
 console.log('Generated ' + items.length + ' registry entries and ' + pages.length + ' Markdown pages.')

@@ -21,6 +21,7 @@ Run `npm run typecheck` once before the first build: it writes the TypeScript co
 | `npm run build:lib` | The package: ES modules, types and CSS in `lib/` |
 | `npm run archive` | The package as a `.tgz` in `public/` |
 | `npm run docs` | The Markdown pages, `llms.txt` and the component registry |
+| `npm run og` | The share images in `public/og`, drawn from the running site. Run it after adding or renaming a page |
 | `npm run generate` | The static site in `.output/public`, checked |
 | `npm run build` | The site as a Node.js server |
 

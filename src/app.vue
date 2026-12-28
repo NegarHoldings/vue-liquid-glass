@@ -19,7 +19,7 @@ onMounted(() => document.getElementById('glass-critical')?.remove())
 onBeforeMount(meltGlass)
 useHead(() => ({
   htmlAttrs: { lang: locale.value },
-  titleTemplate: '%s · Liquid Glass UI',
+  titleTemplate: '%s · Liquid Glass for Vue',
   // Asked for with the page, so its first paint already has them.
   link: [heading, text].map(href => ({ rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href })),
   style: [
