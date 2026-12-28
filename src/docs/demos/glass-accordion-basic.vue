@@ -8,7 +8,7 @@ import {
   GlassAccordionTrigger,
   GlassAccordionContent,
   GlassAccordionClose,
-} from 'nuxt-vue-liquid-glass'
+} from '@/components/liquid-glass/glass-accordion'
 
 const COLS = 15
 const ROWS = 13

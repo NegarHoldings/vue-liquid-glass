@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GlassButton } from 'nuxt-vue-liquid-glass'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 </script>
 
 <template>

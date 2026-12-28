@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { AlarmClock } from '@lucide/vue'
-import { GlassSlideToConfirm } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { AlarmClockIcon } from '@hugeicons/core-free-icons'
+import { GlassSlideToConfirm } from '@/components/liquid-glass/glass-slide-to-confirm'
 
 // Read after mount to keep the server's clock out of the preview.
 const time = ref('')
@@ -21,10 +22,9 @@ onUnmounted(() => clearInterval(timer))
     <div class="flex flex-col items-center gap-8 @lg:flex-row @lg:justify-between">
       <div class="flex flex-col items-center @lg:items-start">
         <p class="flex items-center gap-2 text-lg text-neutral-600 dark:text-neutral-400">
-          <AlarmClock class="size-5" />
+          <HugeiconsIcon :icon="AlarmClockIcon" class="size-5" />
           <span>
-            <span class="font-light">Time to</span>
-            <span class="font-display">wake up</span>
+            <span class="font-light">Time to</span>{{ ' ' }}<span class="font-display">wake up</span>
           </span>
         </p>
         <p

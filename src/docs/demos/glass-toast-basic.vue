@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { h, onBeforeUnmount } from 'vue'
-import { Bell } from '@lucide/vue'
-import { GlassButton, GlassToaster, createToaster } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Notification01Icon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassToaster, createToaster } from '@/components/liquid-glass/glass-toast'
 
 const toast = createToaster()
 const news = [
@@ -34,7 +36,7 @@ function fade(i: number) {
         <span class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10" />
       </span>
     </div>
-    <GlassButton size="lg" :icon="h(Bell)" icon-position="start" @click="notify">Notify</GlassButton>
+    <GlassButton size="lg" :icon="h(HugeiconsIcon, { icon: Notification01Icon })" icon-position="start" @click="notify">Notify</GlassButton>
     <GlassToaster :toaster="toast" title="Notifications" />
   </div>
 </template>

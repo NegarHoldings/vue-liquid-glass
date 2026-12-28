@@ -7,6 +7,7 @@ import {
 } from 'vue'
 import type { GlassTempo } from './engine'
 import { GLASS_REVEAL, GlassLayer, GlassReveal, GlassSwap, followGlass, type GlassMaterial } from './glass-layer'
+import { DEFAULT_SURFACE, useSurfacePicker, type GlassSurface } from './glass-surface'
 import { GlassPopupAnchor, GlassPopupContext } from './glass-popup'
 
 export type GlassButtonGroupSize = 'sm' | 'md' | 'lg'
@@ -17,8 +18,10 @@ export type GlassButtonGroupProps = {
   orientation?: GlassButtonGroupOrientation
   /** Height of a horizontal group: 32, 40 or 48 px. Its items follow. */
   size?: GlassButtonGroupSize
-  /** Glass look. Default `tinted`: white, or the colour of your own `bg-*` class. `clear` bends the page behind it. */
+  /** Glass look. Default `clear`, which bends the page behind it, or `tinted` where you give a `bg-*` class: its colour. `tinted` with no such class is white. */
   material?: GlassMaterial
+  /** Which glass (clear): `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `hybrid` (`liquid` where you tint it yourself). */
+  surface?: GlassSurface
   /** Clear glass: how much tint covers the backdrop (0–1). */
   tint?: number
   /** Stops every item from being used. They stay reachable with the arrow keys, so the group keeps its tab stop. */
@@ -101,7 +104,8 @@ export const GlassButtonGroup = defineComponent({
   props: {
     size: { type: String as PropType<GlassButtonGroupSize>, default: 'md' },
     orientation: { type: String as PropType<GlassButtonGroupOrientation>, default: 'horizontal' },
-    material: { type: String as PropType<GlassMaterial>, default: 'tinted' },
+    material: String as PropType<GlassMaterial>,
+    surface: String as PropType<GlassSurface>,
     tint: Number,
     disabled: Boolean,
     loop: { type: Boolean, default: true },
@@ -109,14 +113,19 @@ export const GlassButtonGroup = defineComponent({
     className: { type: String, default: '' },
   },
   setup(props, { attrs, slots }) {
+    const pick = useSurfacePicker()
     const nested = inject(GroupContext, null)
     const popup = inject(GlassPopupContext, null)
     provide(GroupContext, computed(() => ({ size: props.size, vertical: props.orientation === 'vertical' })))
     return () => {
-      const { size, orientation, material, tint, disabled, loop, tempo } = props
+      const { size, orientation, tint, disabled, loop, tempo } = props
       const vertical = orientation === 'vertical'
       const className = `${attrs.class ?? ''} ${props.className}`
-      const white = material === 'tinted' && !/(^|\s)!?bg-/.test(className) ? WHITE : ''
+      const coloured = /(^|\s)!?bg-/.test(className)
+      const material = props.material ?? (coloured ? 'tinted' : 'clear')
+      // (A tint of yours is that of `liquid`. Under a menu the menu says which glass.)
+      const surface = pick(props.surface, tint === undefined && !className.includes('--glass-tint') ? DEFAULT_SURFACE : 'liquid')
+      const white = material === 'tinted' && !coloured ? WHITE : ''
       const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? bodies[size].stacked : 'rounded-full'
       const children = slots.default?.() ?? []
       const separate = hasNestedGroup(children)
@@ -128,7 +137,7 @@ export const GlassButtonGroup = defineComponent({
         class: separate ? `inline-flex shrink-0 gap-2 ${vertical ? 'flex-col items-stretch' : 'items-center'} ${className}` : `inline-flex shrink-0 ${vertical ? 'flex-col items-stretch' : 'items-center'} ${corners} ${bodies[size].pad} font-semibold whitespace-nowrap select-none ${fallback[material]} ${white} ${className}`,
       }
       const body = () => separate ? children : [
-        popup ? h(GlassPopupAnchor, { popup }) : h(GlassLayer, { material, tint, optics: vertical ? STACKED : undefined }),
+        popup ? h(GlassPopupAnchor, { popup }) : h(GlassLayer, { material, surface, tint, optics: vertical ? STACKED : undefined }),
         ...children,
       ]
       return nested ? h(ToolbarGroup, frame, body) : h(Toolbar, { ...frame, orientation, loop }, body)

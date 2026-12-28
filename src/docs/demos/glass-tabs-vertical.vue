@@ -1,32 +1,28 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
-import { Crop, Layers, MousePointer, Type } from '@lucide/vue'
-import { GlassTabs } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { CropIcon, Cursor01Icon, Layers01Icon, TextIcon } from '@hugeicons/core-free-icons'
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 
-// Keep labels in the page language, including the server-rendered first paint.
-const say = (en: string, tr: string) => [
-  h('span', { class: '[&:lang(tr)]:hidden' }, en),
-  h('span', { class: 'hidden [&:lang(tr)]:inline' }, tr),
-]
 const tools = [
   {
     value: 'select',
-    label: say('Select', 'Seç'),
-    icon: h(MousePointer),
-    hint: say('Move, align and resize layers', 'Katmanları taşı, hizala, boyutlandır'),
+    label: 'Select',
+    icon: h(HugeiconsIcon, { icon: Cursor01Icon }),
+    hint: 'Move, align and resize layers',
   },
   {
     value: 'crop',
-    label: say('Crop', 'Kırp'),
-    icon: h(Crop),
-    hint: say('Trim frame to 16:9 or 4:5', 'Kareyi 16:9 ya da 4:5 olarak kırp'),
+    label: 'Crop',
+    icon: h(HugeiconsIcon, { icon: CropIcon }),
+    hint: 'Trim frame to 16:9 or 4:5',
   },
-  { value: 'text', label: say('Type', 'Yazı'), icon: h(Type), hint: say('Add heading or caption text', 'Başlık ya da alt yazı ekle') },
+  { value: 'text', label: 'Type', icon: h(HugeiconsIcon, { icon: TextIcon }), hint: 'Add heading or caption text' },
   {
     value: 'layers',
-    label: say('Layers', 'Katmanlar'),
-    icon: h(Layers),
-    hint: say('Group, mask and reorder', 'Grupla, maskele, yeniden sırala'),
+    label: 'Layers',
+    icon: h(HugeiconsIcon, { icon: Layers01Icon }),
+    hint: 'Group, mask and reorder',
   },
 ]
 const tool = ref('select')

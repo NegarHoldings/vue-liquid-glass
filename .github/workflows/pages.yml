@@ -37,19 +37,7 @@ jobs:
       - name: Generate and verify the documentation
         env:
           NUXT_APP_BASE_URL: ${{ steps.pages.outputs.base_path }}/
-          # Update this digest when publishing a new package version.
-          RELEASE_SHA256: d40cc9fd23c3499c4b57b2cadb4ad1a801d595d730ba149c9c67c54b9b19133e
-        run: |
-          npm run generate
-
-          # A checkout can include changes made after the npm release.
-          version=$(node -p "require('./package.json').version")
-          archive="nuxt-vue-liquid-glass-$version.tgz"
-          npm pack "nuxt-vue-liquid-glass@$version" --ignore-scripts \
-            --registry=https://registry.npmjs.org/ --pack-destination "$RUNNER_TEMP"
-          printf '%s  %s\n' "$RELEASE_SHA256" "$RUNNER_TEMP/$archive" | sha256sum -c -
-          install -m 644 "$RUNNER_TEMP/$archive" ".output/public/$archive"
-          node scripts/verify.mjs
+        run: npm run generate
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: .output/public

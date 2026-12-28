@@ -4,12 +4,15 @@ import { Button } from '@ui-sdk/vue/button'
 import { Comment, defineComponent, h, mergeProps, type PropType, type Slots, type VNodeChild } from 'vue'
 import type { GlassTempo } from './engine'
 import { GlassLayer, GlassSwap, type GlassMaterial } from './glass-layer'
+import { DEFAULT_SURFACE, useSurfacePicker, type GlassSurface } from './glass-surface'
 
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassButtonProps = {
   /** Glass look. Default `clear`. */
   material?: GlassMaterial
+  /** Which glass: the kit's own `liquid`, the milky `frosted`, or `hybrid`, frosted with a brighter rim whose light follows the pointer (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `hybrid` (`liquid` where you tint or tune the glass yourself). */
+  surface?: GlassSurface
   size?: GlassButtonSize
   /** An icon element (e.g. a Hugeicons icon). */
   icon?: VNodeChild
@@ -46,6 +49,7 @@ export const GlassButton = defineComponent({
   inheritAttrs: false,
   props: {
     material: { type: String as PropType<GlassMaterial>, default: 'clear' },
+    surface: String as PropType<GlassSurface>,
     size: { type: String as PropType<GlassButtonSize>, default: 'md' },
     icon: null as unknown as PropType<VNodeChild>,
     iconPosition: { type: String as PropType<'start' | 'end'>, default: 'end' },
@@ -61,6 +65,7 @@ export const GlassButton = defineComponent({
     pendingAnnouncement: String,
   },
   setup(props, { attrs, slots }) {
+    const pick = useSurfacePicker()
     return () => {
       const { material, size, tint, pull, asChild, iconPosition, tempo, type, className } = props
       const only = asChild ? slots.default?.().filter(node => node.type !== Comment) : undefined
@@ -69,6 +74,8 @@ export const GlassButton = defineComponent({
       const own = `${child?.props?.class ?? ''} ${attrs.class ?? ''} ${className}`
       const corners = /(^|\s)!?rounded-/.test(own) ? '' : 'rounded-full'
       const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center ${corners} font-semibold whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0 ${sizes[size]} ${fallback[material]}`
+      // (A tint of yours, how much or its colour, is that of `liquid`.)
+      const surface = pick(props.surface, tint === undefined && !own.includes('--glass-tint') ? DEFAULT_SURFACE : 'liquid')
       const host = mergeProps({
         'data-glass-host': '', 'data-glass-tempo': tempo,
         class: `${classes} ${className}`,
@@ -77,7 +84,7 @@ export const GlassButton = defineComponent({
       const content = (label: () => VNodeChild) => {
         const icon = slots.icon || props.icon != null ? h(GlassSwap, { key: 'icon' }, { default: () => slots.icon?.() ?? props.icon }) : null
         return [
-          h(GlassLayer, { material, tint, pull }),
+          h(GlassLayer, { material, surface, tint, pull }),
           iconPosition === 'start' ? icon : null,
           h(GlassSwap, { key: 'label' }, { default: label }),
           iconPosition === 'end' ? icon : null,

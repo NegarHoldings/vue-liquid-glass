@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
-import { LayoutGrid, List, Rows3 } from '@lucide/vue'
-import { GlassTabs } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { LayoutGridIcon, ListIcon, Rows3Icon } from '@hugeicons/core-free-icons'
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 
 const layouts = [
-  { value: 'list', label: 'List', icon: h(List), blocks: 4, columns: 'grid-cols-1', block: 'h-6' },
-  { value: 'grid', label: 'Grid', icon: h(LayoutGrid), blocks: 6, columns: 'grid-cols-3', block: 'h-14' },
-  { value: 'rows', label: 'Rows', icon: h(Rows3), blocks: 2, columns: 'grid-cols-1', block: 'h-14' },
+  { value: 'list', label: 'List', icon: h(HugeiconsIcon, { icon: ListIcon }), blocks: 4, columns: 'grid-cols-1', block: 'h-6' },
+  { value: 'grid', label: 'Grid', icon: h(HugeiconsIcon, { icon: LayoutGridIcon }), blocks: 6, columns: 'grid-cols-3', block: 'h-14' },
+  { value: 'rows', label: 'Rows', icon: h(HugeiconsIcon, { icon: Rows3Icon }), blocks: 2, columns: 'grid-cols-1', block: 'h-14' },
 ]
 const layout = ref('grid')
 const preview = computed(() => layouts.find((item) => item.value === layout.value)!)

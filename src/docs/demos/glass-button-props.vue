@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h } from 'vue'
-import { ArrowLeft, ArrowRight, Plus } from '@lucide/vue'
-import { GlassButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArrowLeft02Icon, ArrowRight02Icon, PlusIcon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 </script>
 
 <template>
@@ -41,10 +42,10 @@ import { GlassButton } from 'nuxt-vue-liquid-glass'
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
       <code class="w-20 shrink-0 font-mono text-xs text-neutral-600 dark:text-neutral-400">icon</code>
       <div class="relative isolate flex flex-wrap items-center gap-2.5">
-        <GlassButton size="lg" :icon="h(ArrowLeft)" icon-position="start">Back</GlassButton>
-        <GlassButton size="lg" material="tinted" class="bg-violet-600 text-white" :icon="h(ArrowRight)">Next</GlassButton>
+        <GlassButton size="lg" :icon="h(HugeiconsIcon, { icon: ArrowLeft02Icon })" icon-position="start">Back</GlassButton>
+        <GlassButton size="lg" material="tinted" class="bg-violet-600 text-white" :icon="h(HugeiconsIcon, { icon: ArrowRight02Icon })">Next</GlassButton>
         <GlassButton size="lg" material="tinted" aria-label="Add" class="w-12 bg-amber-500 !px-0 text-neutral-950">
-          <Plus />
+          <HugeiconsIcon :icon="PlusIcon" />
         </GlassButton>
       </div>
     </div>

@@ -1,6 +1,7 @@
 // Vue port of Liquid Glass UI by Bilal Abdullah Gürşen (MIT)
 // https://github.com/bilalgursen/liquid-glass
 import { computed, defineComponent, h, onBeforeUnmount, ref, watch, type PropType } from 'vue'
+import { isRtl, useRtl } from './glass-direction'
 import { useGlassStyles } from './glass-layer'
 
 /**
@@ -25,6 +26,8 @@ import { useGlassStyles } from './glass-layer'
  *   right for a counter, wrong under a thumb;
  * - the number is formatted with Intl.NumberFormat (`locales`, `format`), is on the page before
  *   any script has run, and is read out as one text.
+ * - the digits are those of the locale (`fa-IR`: ۴۰), and what stands around them keeps the side
+ *   it has in running text, on a page that reads either way.
  * Under reduced motion the new number is simply there.
  */
 export const REEL = {
@@ -59,11 +62,12 @@ const ARRIVE_AT = 0.29 // share of the spring where it reaches the middle
 const CLEAR_MS = 200 // blur + neighbours clearing at the start of the spring
 
 const CSS = `
-.t-reel{--reel-cell:1.2em;display:inline-flex;align-items:center;height:var(--reel-cell);font-variant-numeric:tabular-nums;white-space:pre}
+.t-reel{--reel-cell:1.2em;display:inline-flex;align-items:center;height:var(--reel-cell);font-variant-numeric:tabular-nums;white-space:pre;unicode-bidi:isolate}
 .t-reel-col{position:relative;display:inline-block;height:var(--reel-cell);line-height:var(--reel-cell)}
-.t-reel-sizer{visibility:hidden}
+.t-reel-sizer{display:inline-grid;visibility:hidden}
+.t-reel-sizer>span{grid-area:1/1}
 .t-reel-digit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;will-change:transform,filter,opacity}
-.t-reel-sep{display:inline-block;height:var(--reel-cell);line-height:var(--reel-cell)}
+.t-reel-sep{display:inline-block;unicode-bidi:plaintext;height:var(--reel-cell);line-height:var(--reel-cell)}
 @media (prefers-reduced-motion:reduce){.t-reel-digit{filter:none!important}}
 `
 
@@ -85,6 +89,8 @@ type Column = {
   landAt?: number
   landFrom?: Look
   done: boolean
+  /** Its nodes were made while it was landing: they are not kept for the next number. */
+  late: boolean
 }
 
 function bezier([x1, y1, x2, y2]: readonly [number, number, number, number]) {
@@ -118,35 +124,125 @@ const WAVE_TROUGH = (() => {
   return -low
 })()
 
-const isDigit = (ch: string) => ch >= '0' && ch <= '9'
+/** One formatter for each locale and set of options, kept: a number under a dragged thumb is written again on every frame, and making a formatter costs far more than writing a number with one. */
+const formats = new Map<string, Intl.NumberFormat>()
+function formatOf(locales: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+  const key = `${locales}|${JSON.stringify(options)}`
+  let format = formats.get(key)
+  if (!format) formats.set(key, (format = new Intl.NumberFormat(locales, options)))
+  return format
+}
+let reduced: MediaQueryList | undefined
 
-function buildColumns(el: HTMLElement, str: string) {
-  el.replaceChildren()
+/** The ten digits a formatter writes with, kept: 0-9, or those of the locale (۰-۹, ٠-٩). */
+const digitSets = new Map<string, string[]>()
+function digitsOf(format: Intl.NumberFormat) {
+  const { numberingSystem } = format.resolvedOptions()
+  let digits = digitSets.get(numberingSystem)
+  if (!digits) {
+    const plain = new Intl.NumberFormat('en', { numberingSystem })
+    digitSets.set(numberingSystem, (digits = Array.from({ length: 10 }, (_, d) => plain.format(d))))
+  }
+  return digits
+}
+/** A number in pieces: each digit alone, and what stands between them (a sign, a unit) in one. Spaces are apart, as they may change sides on their own. */
+function split(str: string, digits: string[]) {
+  const parts: { text: string; digit: number }[] = []
+  let kind = ''
+  for (const text of str) {
+    const digit = digits.indexOf(text)
+    const now = digit >= 0 ? 'digit' : /\s/.test(text) ? 'space' : 'text'
+    if (now === kind && now !== 'digit') parts[parts.length - 1].text += text
+    else parts.push({ text, digit })
+    kind = now
+  }
+  return parts
+}
+/** The same digits in the same places: the number as it is without their values. */
+const shape = (str: string, digits: string[]) => split(str, digits).map((part) => (part.digit >= 0 ? '0' : part.text)).join('')
+/**
+ * Where each piece stands, from the left. The drums are boxes, which the browser would put in the
+ * order of the page, so a number that reads right to left somewhere is laid out as text once,
+ * and its pieces keep the places they have there. Nothing to say of any other number.
+ */
+function sides(el: HTMLElement, str: string, parts: { text: string }[]) {
+  el.style.direction = ''
+  if (!isRtl(el) && !/[\u0590-\u08ff\u200f\u202b\u2067\ufb1d-\ufdff\ufe70-\ufefc]/.test(str)) return null
+  el.textContent = str
+  const node = el.firstChild!
+  const range = document.createRange()
+  let at = 0
+  const left = parts.map(({ text }) => {
+    range.setStart(node, at)
+    range.setEnd(node, (at += text.length))
+    return range.getBoundingClientRect().left
+  })
+  const sorted = left.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x || a.i - b.i)
+  const order: number[] = []
+  sorted.forEach(({ i }, place) => (order[i] = place))
+  return order
+}
+
+/**
+ * The drums for a number. `kept`: the drums of the number before it, when that had its digits in the
+ * same places. Their nodes are used again: a digit is twelve, ten of them layers of their own, and
+ * under a dragged thumb the number is another on every frame. Not those of a drum that is landing:
+ * a browser draws such a layer once, for the size it is first shown at, and a landing goes past
+ * full size. That one is made anew, as all of them once were, and again for the next number.
+ */
+function buildColumns(el: HTMLElement, str: string, digits: string[], kept: Column[] | null) {
+  const parts = split(str, digits)
+  const order = kept ? null : sides(el, str, parts)
+  if (!kept) {
+    el.replaceChildren()
+    el.style.direction = 'ltr'
+  }
+  const add = (node: HTMLElement, i: number) => {
+    if (order) node.style.order = String(order[i])
+    el.appendChild(node)
+  }
   const cols: Column[] = []
-  for (const ch of str) {
-    if (!isDigit(ch)) {
+  for (const [i, { text, digit }] of parts.entries()) {
+    if (digit < 0) {
+      if (kept) continue
       const sep = document.createElement('span')
       sep.className = 't-reel-sep'
-      sep.textContent = ch
-      el.appendChild(sep)
+      sep.textContent = text
+      add(sep, i)
+      continue
+    }
+    const was = kept?.[cols.length]
+    const late = !!was && !was.done && was.landAt !== undefined && was.digit === digit
+    const next = { digit, pos: digit, from: digit, total: 0, dir: 1, start: 0, carried: false, done: true, late }
+    if (was && !late && !was.late) {
+      cols.push({ cells: was.cells, ...next })
       continue
     }
     const col = document.createElement('span')
     col.className = 't-reel-col'
     const sizer = document.createElement('span')
     sizer.className = 't-reel-sizer'
-    sizer.textContent = '0'
+    // (Tabular digits are all as wide as a 0; not every font has them for every script.)
+    for (const wide of digits[0] === '0' ? ['0'] : digits) {
+      const span = document.createElement('span')
+      span.textContent = wide
+      sizer.appendChild(span)
+    }
     col.appendChild(sizer)
     const cells: HTMLElement[] = []
     for (let d = 0; d < 10; d++) {
       const cell = document.createElement('span')
       cell.className = 't-reel-digit'
-      cell.textContent = String(d)
+      cell.textContent = digits[d]
       col.appendChild(cell)
       cells.push(cell)
     }
-    el.appendChild(col)
-    cols.push({ cells, digit: +ch, pos: +ch, from: +ch, total: 0, dir: 1, start: 0, carried: false, done: true })
+    const old = was?.cells[0].parentElement
+    if (old) {
+      col.style.order = old.style.order
+      old.replaceWith(col)
+    } else add(col, i)
+    cols.push({ cells, ...next })
   }
   return cols
 }
@@ -274,32 +370,43 @@ export const GlassCounter = defineComponent({
   },
   setup(props) {
     useGlassStyles('glass-counter', CSS)
-    const display = computed(() => new Intl.NumberFormat(props.locales, props.format).format(props.value))
+    const formatter = computed(() => formatOf(props.locales, props.format))
+    const display = computed(() => formatter.value.format(props.value))
     const reel = ref<HTMLSpanElement>()
+    const rtl = useRtl(reel)
     // Keep the server's initial text node stable. The drums take over the reel after mount.
     const first = display.value
-    const s = { text: first, value: props.value, cols: null as Column[] | null, raf: 0 }
+    const s = { text: first, digits: [] as string[], rtl: false, value: props.value, cols: null as Column[] | null, raf: 0 }
 
-    watch([reel, display, () => props.value, () => props.follow], ([el, text, value, follow]) => {
+    watch([reel, display, () => props.value, () => props.follow, rtl], ([el, text, value, follow, turned]) => {
       if (!el) return
+      const digits = digitsOf(formatter.value)
+      const settled = turned === s.rtl && digits === s.digits
       // The same number, said again (a value that rounds to it): the drums are left as they are.
-      if (s.cols && text === s.text) {
+      if (s.cols && settled && text === s.text) {
         s.value = value
         return
       }
       cancelAnimationFrame(s.raf)
       const before = s.cols
-      const cols = buildColumns(el, text)
+      const turns = before && !(reduced ??= matchMedia('(prefers-reduced-motion: reduce)')).matches
+      // (Read before the drums are made: asked for after that, the browser would work out their style first.)
+      const size = turns ? getComputedStyle(el).fontSize : ''
+      // (Not under a selection that begins or ends in it: new nodes let go of that.)
+      const picked = getSelection()
+    const same = before && settled && shape(text, digits) === shape(s.text, digits) && !el.contains(picked?.anchorNode ?? null) && !el.contains(picked?.focusNode ?? null)
+    const cols = buildColumns(el, text, digits, same ? before : null)
       const dir = follow && value < s.value ? -1 : 1
-      const oldDigits = s.text.replace(/\D/g, '')
       s.cols = cols
       s.text = text
+      s.digits = digits
+      s.rtl = turned
       s.value = value
-      if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!turns) {
         cols.forEach((c) => rest(c, c.digit))
         return
       }
-      const em = parseFloat(getComputedStyle(el).fontSize) || 16
+      const em = parseFloat(size) || 16
       const o: Tokens = { offset: REEL.sideOffset * em, sideBlur: sideBlur(em), centerBlur: REEL.centerBlur * em, anticLift: REEL.anticLift * em }
       const now = performance.now()
       cols.forEach((c, i) => {
@@ -313,7 +420,7 @@ export const GlassCounter = defineComponent({
           step(c, now, o)
           return
         }
-        c.from = c.carried ? (((was.pos % 10) + 10) % 10) : +(oldDigits[oldDigits.length - 1 - fromEnd] ?? 0)
+        c.from = c.carried ? (((was.pos % 10) + 10) % 10) : (was?.digit ?? 0)
         c.dir = dir
         c.total = (((c.digit - c.from) * dir) % 10 + 10) % 10
         // A drum caught a hair past its digit goes back to it, not all the way round.

@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Plus, Minus, LocateFixed } from '@lucide/vue'
-import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { LocateFixedIcon, MinusIcon, PlusIcon } from '@hugeicons/core-free-icons'
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from '@/components/liquid-glass/glass-button-group'
 
 const zoom = ref(3)
 </script>
@@ -22,14 +27,14 @@ const zoom = ref(3)
     </div>
     <GlassButtonGroup aria-label="Map" orientation="vertical" size="lg">
       <GlassButtonGroupItem aria-label="Zoom in" :disabled="zoom === 5" @click="zoom += 1" class="px-0">
-        <Plus />
+        <HugeiconsIcon :icon="PlusIcon" />
       </GlassButtonGroupItem>
       <GlassButtonGroupItem aria-label="Zoom out" :disabled="zoom === 1" @click="zoom -= 1" class="px-0">
-        <Minus />
+        <HugeiconsIcon :icon="MinusIcon" />
       </GlassButtonGroupItem>
       <GlassButtonGroupSeparator />
       <GlassButtonGroupItem aria-label="My location" class="px-0">
-        <LocateFixed />
+        <HugeiconsIcon :icon="LocateFixedIcon" />
       </GlassButtonGroupItem>
     </GlassButtonGroup>
   </div>

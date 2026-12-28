@@ -2,10 +2,13 @@
 // https://github.com/bilalgursen/liquid-glass
 import {
   computed, defineComponent, h, onBeforeUnmount, onMounted, ref, watch,
-  type CSSProperties, type PropType, type VNodeChild,
+  type Component, type ComponentPublicInstance, type CSSProperties, type PropType, type VNodeChild,
 } from 'vue'
+import { Slider, SliderThumb, type SliderValueChangeDetails } from '@ui-sdk/vue/slider'
 import { drawAround, drawDom } from './dom-snapshot'
+import { useRtl } from './glass-direction'
 import { glassText, useGlassStyles } from './glass-layer'
+import { DEFAULT_SURFACE, FROSTED, faceOf, useGlassSurface } from './glass-surface'
 import { SPRINGS, clamp, getGlassEngine, lerp, mixRgb, smooth, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
 
 export type GlassSlideState = 'idle' | 'pending' | 'success'
@@ -85,6 +88,8 @@ const WALL_GIVE = 0.75
 const SQUASH_RATE = 1.15
 const SQUASH = 0.2
 const SQUASH_TALL = 0.6
+/** Confirmed, the thumb's clear glass turns white (and back again) on this spring. */
+const WHITEN = { omega: 24, zeta: 1 }
 /** With `mirror`, the thumb's mark glows while the glass is clear: a faint white light, just around itself. */
 const MARK_GLOW = 'transition-[filter] duration-200 [[data-glass-traveling]_&]:[filter:drop-shadow(0_0_5px_rgb(255_255_255/0.35))]'
 /** The fill swells with the track, by this share of the track's bell. */
@@ -148,22 +153,39 @@ const HOME = { omega: 22, zeta: 0.75 }
 // Track height, thumb (inset 4 px), the fill's box (8 px taller on both sides than the thumb),
 // and the boxes that keep both copies of the label aligned.
 const sizes: Record<GlassSlideSize, { host: string; thumb: string; fill: string; label: string; copy: string }> = {
-  sm: { host: 'h-10 text-[13px] [&_svg]:size-4', thumb: 'size-8', fill: 'h-12 w-8', label: 'left-10', copy: 'left-9 h-10' },
-  md: { host: 'h-12 text-sm [&_svg]:size-[18px]', thumb: 'size-10', fill: 'h-14 w-10', label: 'left-12', copy: 'left-11 h-12' },
-  lg: { host: 'h-14 text-[15px] [&_svg]:size-5', thumb: 'size-12', fill: 'h-16 w-12', label: 'left-14', copy: 'left-[52px] h-14' },
-  xl: { host: 'h-24 text-[20px] [&_svg]:size-8', thumb: 'size-[88px]', fill: 'h-[104px] w-[88px]', label: 'left-24', copy: 'left-[92px] h-24' },
+  sm: { host: 'h-10 text-[13px] [&_svg]:size-4', thumb: 'size-8', fill: 'h-12 w-8', label: 'start-10', copy: 'start-9 h-10' },
+  md: { host: 'h-12 text-sm [&_svg]:size-[18px]', thumb: 'size-10', fill: 'h-14 w-10', label: 'start-12', copy: 'start-11 h-12' },
+  lg: { host: 'h-14 text-[15px] [&_svg]:size-5', thumb: 'size-12', fill: 'h-16 w-12', label: 'start-14', copy: 'start-[52px] h-14' },
+  xl: { host: 'h-24 text-[20px] [&_svg]:size-8', thumb: 'size-[88px]', fill: 'h-[104px] w-[88px]', label: 'start-24', copy: 'start-[92px] h-24' },
 }
 
 const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
-// The thumb's mark is one stroke of three points: a chevron at 0, a check at 1.
+// The thumb's mark is one stroke of three points: a chevron at 0 (the way the thumb goes), a check at 1.
 const CHEVRON = [9.5, 5.5, 16, 12, 9.5, 18.5]
+const CHEVRON_RTL = CHEVRON.map((at, i) => (i % 2 ? at : 24 - at))
 const CHECK = [4.5, 12.75, 10.5, 18.75, 19.5, 5.25]
-const markPath = (k: number) => {
-  const p = CHEVRON.map((from, i) => +lerp(from, CHECK[i], k).toFixed(2))
+const markPath = (k: number, rtl: boolean) => {
+  const p = (rtl ? CHEVRON_RTL : CHEVRON).map((from, i) => +lerp(from, CHECK[i], k).toFixed(2))
   return `M${p[0]} ${p[1]}L${p[2]} ${p[3]}L${p[4]} ${p[5]}`
 }
 
-type Controller = { unlock: () => void; wake: () => void }
+/** A clip path (absolute M, L, C and A) drawn from the other end of a box this wide. */
+const mirrored = (path: string, width: number) =>
+  path.replace(/([MLCA])([^MLCAZ]*)/g, (_, command: string, rest: string) => {
+    const n = rest.trim().split(/[\s,]+/).map(Number)
+    if (command === 'A') {
+      n[4] = 1 - n[4]
+      n[5] = +(width - n[5]).toFixed(2)
+    } else for (let i = 0; i < n.length; i += 2) n[i] = +(width - n[i]).toFixed(2)
+    return command + n.join(' ')
+  })
+
+type Controller = {
+  /** A key, or a screen reader, sends the slide to a value (0 to 100). `false`: it takes none now. */
+  sendTo: (value: number) => boolean
+  unlock: () => void
+  wake: () => void
+}
 
 export const GlassSlideToConfirm = defineComponent({
   name: 'GlassSlideToConfirm',
@@ -191,7 +213,14 @@ export const GlassSlideToConfirm = defineComponent({
     const state = ref<GlassSlideState>('idle')
     const failed = ref(false)
     const touched = ref(false)
-    const rootRef = ref<HTMLDivElement>()
+    // Where the slide was sent, for UI SDK's Slider: a key's step, 100 once confirmed, 0 at home.
+    const value = ref(0)
+    const slider = ref<ComponentPublicInstance>()
+    const rootRef = computed(() => slider.value?.$el as HTMLElement | undefined)
+    // On a page that reads right to left the thumb starts at the right and goes left.
+    const rtl = useRtl(rootRef)
+    // The glass the thumb rests as: under `<GlassSurfaceProvider surface="liquid">` it is the white one.
+    const rests = useGlassSurface(undefined, DEFAULT_SURFACE)
     const canvasRef = ref<HTMLCanvasElement>()
     const shimmers = computed(() => props.shimmer && !failed.value && !props.disabled)
     let controller: Controller | null = null
@@ -216,7 +245,7 @@ export const GlassSlideToConfirm = defineComponent({
       }
     }
 
-    watch([state, shimmers, () => props.fill, () => props.mirror], () => controller?.wake(), { flush: 'post' })
+    watch([state, shimmers, () => props.fill, () => props.mirror, () => props.disabled, rests], () => controller?.wake(), { flush: 'post' })
     watch([state, () => props.resetAfter], ([now, delay], _, cleanup) => {
       if (now !== 'success' || !delay) return
       const id = setTimeout(() => toIdle(false), delay)
@@ -232,9 +261,10 @@ export const GlassSlideToConfirm = defineComponent({
     })
     function bindGesture() {
       const root = rootRef.value
+      if (!root) return
       const canvas = canvasRef.value
       const ctx = canvas?.getContext('2d')
-      if (!root || !canvas || !ctx) return
+      if (!canvas || !ctx) return
       const part = (name: string) => root.querySelector<HTMLElement>(`[data-glass-slide="${name}"]`)
       const track = part('track')
       const bed = part('bed')
@@ -266,6 +296,8 @@ export const GlassSlideToConfirm = defineComponent({
       /** The fill's colour: the glass takes it on a success. */
       let fillColor: Rgb = [0.2, 0.57, 1]
       let surface: Rgb = [1, 1, 1]
+      /** The track lies on a dark page: the resting glass is dark, with a white icon. */
+      let dark = false
       // The gesture. `locked`: the thumb's home is the end (the action is running or done).
       let input: 'none' | 'drag' | 'hold' | 'keys' = 'none'
       let locked = state.value !== 'idle'
@@ -299,6 +331,8 @@ export const GlassSlideToConfirm = defineComponent({
       let homing = false
       let bulged = false
       const press: Spring = { x: 0, v: 0 }
+      /** What the thumb rests as: 0 = clear glass (idle), 1 = white (the action is running or done). */
+    const white: Spring = { x: locked || rests.value === 'liquid' ? 1 : 0, v: 0 }
       const collapse: Spring = { x: locked ? 1 : 0, v: 0 }
       // The thumb's marks: the spinner's share, the disc dissolved into the fill, chevron (0) to check (1).
       const spin: Spring = { x: 0, v: 0 }
@@ -325,10 +359,32 @@ export const GlassSlideToConfirm = defineComponent({
         bands = []
         if (!on || !band || !lit) return
         // The band and the lit label under it move against each other: the label stays where it is.
-        const to = `translateX(${SHIMMER.reach}%)`
-        const from = `translateX(${-SHIMMER.reach}%)`
+        const reach = rtl.value ? -SHIMMER.reach : SHIMMER.reach
+        const to = `translateX(${reach}%)`
+        const from = `translateX(${-reach}%)`
         const timing = { duration: SHIMMER.seconds * 1000, iterations: Infinity }
         bands = [band.animate({ transform: [from, to] }, timing), lit.animate({ transform: [to, from] }, timing)]
+      }
+      /**
+       * The spinner turns from the moment the slide is on the page, so that it comes in already
+       * turning. Nobody sees it before the action runs, but the browser draws a frame for every step
+       * of an animation, seen or not. So until then it goes at a rate of 0, still running as far as
+       * the page can tell (no event says it ended); back at full rate and given the start it had, it
+       * is where it would have been. `null`: to be told again (a slide that was not displayed begins
+       * it anew when it is).
+       */
+      let turning: boolean | null = null
+      const turn = (on: boolean) => {
+        turning = on
+        for (const one of spinner.firstElementChild?.getAnimations?.() ?? [])
+          one.ready.then(
+            () => {
+              const began = one.startTime
+              one.playbackRate = on ? 1 : 0
+              one.startTime = began
+            },
+            () => {},
+          )
       }
       /**
        * The band in the glass's picture of the track. The picture cannot see a mask, so the band is
@@ -382,9 +438,9 @@ export const GlassSlideToConfirm = defineComponent({
         pen.fillRect(0, 0, wide, tall)
         back.save()
         if (fillVeil !== 'hidden') {
-          const ahead = fill.getBoundingClientRect().right - origin.left
+          const over = fill.getBoundingClientRect()
           back.beginPath()
-          back.rect(ahead, -1e4, 2e4, 2e4)
+          back.rect(rtl.value ? over.left - origin.left - 2e4 : over.right - origin.left, -1e4, 2e4, 2e4)
           back.clip()
         }
         back.globalAlpha = Number(label.style.opacity || 1)
@@ -393,6 +449,7 @@ export const GlassSlideToConfirm = defineComponent({
       }
 
       const measure = () => {
+        rested = false
         W = root.offsetWidth
         h = root.offsetHeight
         d = thumb.offsetWidth
@@ -410,11 +467,15 @@ export const GlassSlideToConfirm = defineComponent({
           fillColor = [f[0], f[1], f[2]]
           const page = engine.resolveColor(surfaceColorOf(root.parentElement))
           surface = [page[0], page[1], page[2]]
+          dark = 0.2126 * page[0] + 0.7152 * page[1] + 0.0722 * page[2] <= 0.5
+        root.dataset.glassTone = dark && rests.value !== 'liquid' ? 'dark' : 'light'
         }
       }
 
       /** Writes the springs to the DOM: thumb, fill, both labels, the retreating track. */
       const write = () => {
+        // Everything here is measured from the start of the track; `way` turns it into left and right.
+        const way = rtl.value ? -1 : 1
         const p = clamp(x.x / travel)
         const c = clamp(collapse.x)
         const off = c * travel
@@ -443,11 +504,13 @@ export const GlassSlideToConfirm = defineComponent({
         // The membrane: how far the held thumb pushes the track outward, and how wide that bell is.
         const amp = Math.max(0, swell.x) * BULGE * h * (1 + BULGE_SPEED * speed)
         const reach = (BULGE_REACH * d) / 2
-        thumb.style.translate = `${shown.toFixed(2)}px`
-        track.style.left = `${(off - lead).toFixed(2)}px`
-        track.style.right = `${(-stretch).toFixed(2)}px`
-        fill.style.translate = `${(off + back).toFixed(2)}px`
-        fill.style.width = `${(Math.max(tailAt, headAt) + d).toFixed(2)}px`
+        thumb.style.translate = `${(way * shown).toFixed(2)}px`
+        track.style.insetInlineStart = `${(off - lead).toFixed(2)}px`
+        track.style.insetInlineEnd = `${(-stretch).toFixed(2)}px`
+        fill.style.translate = `${(way * (off + back)).toFixed(2)}px`
+        const long = Math.max(tailAt, headAt) + d
+        fill.style.width = `${long.toFixed(2)}px`
+        const outline = (path: string, wide: number) => `path('${rtl.value ? mirrored(path, wide) : path}')`
         // The fill's outline: the tail's pill and the thumb's disc, joined by a bridge that thins as
         // they pull apart. Its long edges rise with the track's bell, a little less.
         const lift = amp * FILL_BULGE
@@ -479,7 +542,7 @@ export const GlassSlideToConfirm = defineComponent({
           const first = rise(r)
           const last = rise(end)
           const cap = (by: number) => `A${r} ${(r + by).toFixed(2)} 0 0 1 `
-          fill.style.clipPath = `path('M${r} ${(rim - first).toFixed(2)}${upper}${over}${cap(last)}${end.toFixed(1)} ${(rim + d + last).toFixed(2)}${under}${lower}${cap(first)}${r} ${(rim - first).toFixed(2)}Z')`
+          fill.style.clipPath = outline(`M${r} ${(rim - first).toFixed(2)}${upper}${over}${cap(last)}${end.toFixed(1)} ${(rim + d + last).toFixed(2)}${under}${lower}${cap(first)}${r} ${(rim - first).toFixed(2)}Z`, long)
           shaped = true
         } else if (shaped) {
           fill.style.clipPath = REST
@@ -515,17 +578,17 @@ export const GlassSlideToConfirm = defineComponent({
           const start = rise(R)
           const end = rise(width - R)
           const cap = (by: number) => `A${R} ${(R + by).toFixed(2)} 0 0 1 `
-          bed.style.clipPath = `path('M${R} ${(margin - start).toFixed(2)}${upper}${cap(end)}${(width - R).toFixed(1)} ${(margin + h + end).toFixed(2)}${lower}${cap(start)}${R} ${(margin - start).toFixed(2)}Z')`
+          bed.style.clipPath = outline(`M${R} ${(margin - start).toFixed(2)}${upper}${cap(end)}${(width - R).toFixed(1)} ${(margin + h + end).toFixed(2)}${lower}${cap(start)}${R} ${(margin - start).toFixed(2)}Z`, width)
           bulged = true
         } else if (bulged) {
           bed.style.clipPath = REST
           bulged = false
         }
-        label.style.translate = `${shift.toFixed(2)}px`
+        label.style.translate = `${(way * shift).toFixed(2)}px`
         label.style.opacity = fade
         faded = +fade < 0.01
         // The copy on the fill stays exactly over the label, wherever the fill starts.
-        copy.style.translate = `${(shift - off - back).toFixed(2)}px`
+        copy.style.translate = `${(way * (shift - off - back)).toFixed(2)}px`
         copy.style.opacity = fade
         status.style.opacity = String(+smooth(0.5, 1, c).toFixed(3))
         const s = +clamp(spin.x).toFixed(3)
@@ -533,7 +596,7 @@ export const GlassSlideToConfirm = defineComponent({
         const k = +clamp(morph.x).toFixed(3)
         // How far the check has taken the icon's place.
         const v = +clamp(swap.x).toFixed(3)
-        const next = `${s} ${u} ${k} ${v} ${lensOn}`
+        const next = `${s} ${u} ${k} ${v} ${lensOn} ${way}`
         if (next !== marks) {
           marks = next
           // Without the glass the success colour comes in a little ahead of the disc's fading, and
@@ -547,7 +610,7 @@ export const GlassSlideToConfirm = defineComponent({
           spinner.style.opacity = String(s)
           check.style.opacity = String(+((1 - s) * v).toFixed(3))
           if (ink && checkPath) {
-            const d = markPath(k)
+            const d = markPath(k, rtl.value)
             ink.setAttribute('d', d)
             checkPath.setAttribute('d', d)
           } else if (glyph) {
@@ -560,7 +623,7 @@ export const GlassSlideToConfirm = defineComponent({
           }
         }
         const now = String(Math.round(p * 100))
-        if (now !== valueNow) root.setAttribute('aria-valuenow', (valueNow = now))
+        if (now !== valueNow) root.setAttribute('data-glass-value', (valueNow = now))
       }
 
       const stopLens = () => {
@@ -579,6 +642,7 @@ export const GlassSlideToConfirm = defineComponent({
       const commit = () => {
         locked = true
         input = 'none'
+        value.value = 100
         root.style.cursor = ''
       }
 
@@ -590,6 +654,14 @@ export const GlassSlideToConfirm = defineComponent({
        */
       let early: DOMRect | null = null
       let active = false
+      /**
+       * The last step moved nothing and every spring is where it was going: until something it reads
+     * changes (whoever changes it calls `wake` or `measure`), a step
+       * would write to the page what is there already. The engine steps every glass of the page on
+       * every frame of any of them.
+       */
+      let rested = false
+      let calm = false
       const tick = (dt: number, still: boolean) => {
         early = active && lensOn ? root.getBoundingClientRect() : null
         active = step(dt, still)
@@ -597,6 +669,8 @@ export const GlassSlideToConfirm = defineComponent({
       }
       /** One step of every spring. Driven by the glass engine, or by our own loop without WebGL2. */
       const step = (dt: number, still: boolean) => {
+        if (rested && still === calm) return false
+        calm = still
         let goal = locked ? travel : 0
         if (input === 'drag') {
           // The finger may pass the start: the thumb follows it there ever less. It never passes
@@ -613,6 +687,8 @@ export const GlassSlideToConfirm = defineComponent({
         if (still) {
           x.x = tail.x = goal
           x.v = tail.v = swell.x = swell.v = 0
+        white.x = locked || rests.value === 'liquid' ? 1 : 0
+          white.v = 0
           stopLens()
         } else {
           const following = input === 'drag' || input === 'hold'
@@ -632,7 +708,8 @@ export const GlassSlideToConfirm = defineComponent({
           }
           const c = stepSpring(tail, x.x, TAIL, dt)
           const e = stepSpring(swell, following ? 1 : 0, MEMBRANE, dt)
-          moving = a || b || c || e
+        const f = stepSpring(white, locked || rests.value === 'liquid' ? 1 : 0, WHITEN, dt)
+          moving = a || b || c || e || f
         }
         // The thumb reached the end: the action starts and the track draws into the thumb.
         if (locked && !arrived && !reopening && Math.abs(x.x - travel) <= d * 0.06) {
@@ -686,11 +763,15 @@ export const GlassSlideToConfirm = defineComponent({
           const g = stepSpring(popY, 0, SPRINGS.hoverY, dt)
           marking = a || b || c || e || f || g
         }
+        const turns = now === 'pending' || spin.x > 0
+        if (turns !== turning) turn(turns)
         write()
         syncShimmer()
         // While the glass is clear over a shimmering label, its picture is taken on every frame: the band moves in it.
         const glinting = shimmering && lensOn && press.x > 0.05
-        return moving || closing || marking || freed || glinting || (input === 'hold' && !still)
+        const going = moving || closing || marking || freed || glinting || (input === 'hold' && !still)
+        rested = !going
+        return going
       }
 
       let raf = 0
@@ -703,6 +784,7 @@ export const GlassSlideToConfirm = defineComponent({
         else last = 0
       }
       const wake = () => {
+        rested = false
         if (engine) engine.wake()
         else if (!raf) raf = requestAnimationFrame(loop)
       }
@@ -723,7 +805,17 @@ export const GlassSlideToConfirm = defineComponent({
           }
           const p = clamp(press.x, -0.12, 1.15)
           const pc = clamp(press.x)
-          const frost = 1 - pc
+          // At rest it is the kit's clear glass (`hybrid`), which gives way to the held lens; white only once confirmed.
+          const pale = clamp(white.x)
+          const frost = (1 - pc) * pale
+          const open = Math.max(pc, 1 - pale)
+          const share = Math.min((1 - pc) * (1 - pale), 0.9999)
+        const kind = rests.value
+        const face = share > 0.002 && kind !== 'liquid' ? faceOf(kind, d, d, dark) : undefined
+          if (face) {
+            face.share = share
+            face.frost = FROSTED.frost
+          }
           // Room for the thumb's shadow on either side: its far, soft part reaches about 0.6 of the
           // thumb's width past its edge while it is held, and the canvas fades out over its last 14 px.
           // A thumb that ended in success is lit past its edge (the engine's halo, which fades over
@@ -737,7 +829,7 @@ export const GlassSlideToConfirm = defineComponent({
           const padBottom = Math.round(d * 1.1 + 8) + spill
           const box = early ?? root.getBoundingClientRect()
           early = null
-          const cx = pad + shown + d / 2
+          const cx = rtl.value ? W - (pad + shown + d / 2) : pad + shown + d / 2
           const gl = engine
           return {
             left: -padX,
@@ -756,6 +848,7 @@ export const GlassSlideToConfirm = defineComponent({
             shadowSoftness: 34 * OPTICS * lerp(0.6, 1, pc),
             shadowOffset: 22 * OPTICS * lerp(0.5, 1, pc),
             strength: 1,
+            face,
             color: mixRgb(color, fillColor, clamp(dissolve.x)),
             surface,
             edgeClear: 0,
@@ -773,9 +866,9 @@ export const GlassSlideToConfirm = defineComponent({
                 })
                 paintBand(back, box)
               },
-              refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
+              refract: lerp(6, 37, open) * OPTICS * lerp(0.06, 1, open),
               magnify: 0.12 * pc,
-              dispersion: 0.12 * pc,
+              dispersion: 0.12 * open,
               blurCenter: lerp(0.35, 4, frost),
               blurEdge: lerp(2.2, 4, frost),
               frost,
@@ -805,9 +898,10 @@ export const GlassSlideToConfirm = defineComponent({
           }
         },
         // The flat disc hides only once the lens has drawn its first frame. The icon takes the
-        // fill's text colour only while the glass is clear, never on the frosted glass at rest.
+        // fill's text colour only while the glass is held or travels, never at rest.
         drawn: () => {
           if (!lensOn || 'glassMoving' in root.dataset) return
+          rested = false
           root.dataset.glassMoving = ''
           if (input !== 'none' || press.x > 0.05) root.dataset.glassTraveling = ''
         },
@@ -819,14 +913,19 @@ export const GlassSlideToConfirm = defineComponent({
         },
       }
 
-      const usable = () => !locked && !props.disabled && state.value === 'idle'
-      const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left
+      const usable = () => !locked && !root.hasAttribute('data-disabled') && state.value === 'idle'
+      /** Where the pointer is, from the start of the track. */
+      const along = (e: PointerEvent) => {
+        const box = root.getBoundingClientRect()
+        return rtl.value ? box.right - e.clientX : e.clientX - box.left
+      }
       const onMove = (e: PointerEvent) => {
         if (input !== 'drag' || e.pointerId !== finger) return
-        dragGoal = localX(e) - grab
+        dragGoal = along(e) - grab
         const t = e.timeStamp
         trail.push({ x: dragGoal, t })
         while (trail.length > 2 && t - trail[0].t > FLICK.window) trail.shift()
+        value.value = Math.round(clamp(dragGoal / travel) * 10) * 10
         // The end confirms by itself, without waiting for the finger to lift: a touch that ends
         // in a system gesture or outside the window may never send its `pointerup`.
         if (dragGoal >= travel) commit()
@@ -841,16 +940,24 @@ export const GlassSlideToConfirm = defineComponent({
         const speed = first && e.timeStamp - first.t > 0 && e.timeStamp - first.t <= FLICK.window * 2 ? (dragGoal - first.x) / (e.timeStamp - first.t) : 0
         trail = []
         if (e.type === 'pointerup' && (way >= props.threshold || (way >= FLICK.from && speed >= FLICK.speed))) commit()
-        else input = 'none'
+        else {
+          input = 'none'
+          value.value = 0
+        }
         wake()
       }
       const onDown = (e: PointerEvent) => {
         if (e.button !== 0 || input === 'drag' || !usable()) return
-        const at = localX(e)
+        const at = along(e)
         const left = pad + x.x
         // Only the thumb starts a slide: a press elsewhere on the track does nothing.
         if (at < left - 10 || at > left + d + 10) return
         nudged = true
+        // The press focuses the slider, as one on a native range does (the browser would focus what is under it).
+        e.preventDefault()
+        // Focus given by a script counts as the keyboard's in some browsers: this keeps its outline away.
+        root.dataset.touched = ''
+        root.querySelector('input')?.focus({ preventScroll: true })
         input = 'drag'
         finger = e.pointerId
         grab = at - x.x
@@ -864,37 +971,51 @@ export const GlassSlideToConfirm = defineComponent({
         startLens()
         wake()
       }
+      // The first key pressed anywhere brings the focus outline back.
+      const onAnyKey = () => void delete root.dataset.touched
+      // The arrow keys, Page Up and Down, Home and End are the Slider's (`sendTo`): these two are ours.
       const onKeyDown = (e: KeyboardEvent) => {
-        if (!usable()) return
-        const k = e.key
-        const step = k === 'ArrowRight' || k === 'ArrowUp' ? 0.1 : k === 'ArrowLeft' || k === 'ArrowDown' ? -0.1 : k === 'PageUp' ? 0.25 : k === 'PageDown' ? -0.25 : 0
-        const holds = k === ' ' || k === 'Enter'
-        if (!step && !holds && k !== 'Home' && k !== 'End') return
+        if (e.key !== ' ' && e.key !== 'Enter') return
+        // Never the browser's either: Enter in an input submits the form around it.
         e.preventDefault()
-        if (input === 'drag' || (holds && e.repeat)) return
+        if (!usable() || input === 'drag' || e.repeat) return
         nudged = true
-        if (holds) {
-          input = 'hold'
-          hold = clamp(x.x / travel)
-        } else {
-          keyValue = k === 'Home' ? 0 : k === 'End' ? 1 : clamp((input === 'keys' ? keyValue : 0) + step)
-          input = 'keys'
-          if (keyValue >= 0.999) commit()
-          else if (keyValue <= 0.001) input = 'none'
-        }
+        input = 'hold'
+        hold = clamp(x.x / travel)
         startLens()
         wake()
       }
       const letGo = () => {
         if (input !== 'hold' && input !== 'keys') return
         input = 'none'
+        value.value = 0
         wake()
       }
       const onKeyUp = (e: KeyboardEvent) => {
         if (input === 'hold' && (e.key === ' ' || e.key === 'Enter')) letGo()
       }
 
+      const unturn = watch(rtl, () => {
+        // The other way round: the band runs back, and everything is written again.
+        shimmering = false
+        bands.forEach((one) => one.cancel())
+        measure()
+        forgetLit()
+        view.dirty = true
+        syncShimmer()
+        wake()
+      }, { flush: 'post' })
       controller = {
+        sendTo: (next) => {
+          if (!usable() || input === 'drag') return false
+          nudged = true
+          keyValue = next / 100
+          input = next > 0 ? 'keys' : 'none'
+          if (next >= 100) commit()
+          startLens()
+          wake()
+          return true
+        },
         unlock: () => {
           if (!locked) return
           // The track opens first; the thumb waits at the end and then goes home as it is,
@@ -902,9 +1023,19 @@ export const GlassSlideToConfirm = defineComponent({
           arrived = false
           reopening = true
           input = 'none'
+          value.value = 0
           wake()
         },
         wake: () => {
+          if (props.disabled && !arrived && !reopening) {
+            if (finger !== -1 && root.hasPointerCapture(finger)) root.releasePointerCapture(finger)
+            finger = -1
+            trail = []
+            root.style.cursor = ''
+            input = 'none'
+            value.value = 0
+            locked = false
+          }
           syncShimmer()
           wake()
         },
@@ -915,11 +1046,13 @@ export const GlassSlideToConfirm = defineComponent({
       root.addEventListener('pointerup', onUp)
       root.addEventListener('pointercancel', onUp)
       root.addEventListener('keydown', onKeyDown)
+      document.addEventListener('keydown', onAnyKey, true)
       root.addEventListener('keyup', onKeyUp)
-      root.addEventListener('blur', letGo)
-      const io = new IntersectionObserver(([entry]) => {
-        view.visible = entry.isIntersecting
-        // The thumb is glass at rest too: white, then the fill's colour once confirmed.
+      root.addEventListener('focusout', letGo)
+      const io = new IntersectionObserver((entries) => {
+        // One call can carry several changes, oldest first: the last one is where the glass is now.
+        view.visible = entries[entries.length - 1].isIntersecting
+        // The thumb is glass at rest too: clear, then white and the fill's colour once confirmed.
         if (view.visible) {
           startLens()
           view.dirty = true
@@ -931,6 +1064,7 @@ export const GlassSlideToConfirm = defineComponent({
       const ro = new ResizeObserver(() => {
         measure()
         write()
+        turning = null
         if (lensOn) view.dirty = true
         wake()
       })
@@ -945,9 +1079,13 @@ export const GlassSlideToConfirm = defineComponent({
       }, HINT_EVERY)
       measure()
       write()
+      // The glass the thumb rests as (see `parts` on GlassView), and the clear glass it is while it is held.
+    view.parts = rests.value === 'liquid' ? [] : ['face', 'lit']
       engine?.add(view)
+      engine?.prepare([])
 
       return () => {
+        unturn()
         engine?.remove(view)
         cancelAnimationFrame(raf)
         clearInterval(nudge)
@@ -961,8 +1099,9 @@ export const GlassSlideToConfirm = defineComponent({
         root.removeEventListener('pointerup', onUp)
         root.removeEventListener('pointercancel', onUp)
         root.removeEventListener('keydown', onKeyDown)
+        document.removeEventListener('keydown', onAnyKey, true)
         root.removeEventListener('keyup', onKeyUp)
-        root.removeEventListener('blur', letGo)
+        root.removeEventListener('focusout', letGo)
         root.style.cursor = ''
         delete root.dataset.glassMoving
         delete root.dataset.glassTraveling
@@ -983,23 +1122,39 @@ export const GlassSlideToConfirm = defineComponent({
       const centered = 'absolute flex items-center justify-center overflow-hidden px-2'
       const stacked = 'absolute inset-0 flex items-center justify-center opacity-0'
       const hidden = (part: string, className: string) => ({ 'aria-hidden': true, 'data-glass-slide': part, class: className })
-      return h('div', {
-        ref: rootRef, role: 'slider', tabindex: disabled ? -1 : 0,
-        'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100,
-        'aria-valuenow': state.value === 'idle' ? 0 : 100, 'aria-valuetext': statusText || undefined,
-        'aria-busy': state.value === 'pending', 'aria-disabled': disabled || state.value !== 'idle' || undefined,
-        'data-glass-host': '', 'data-state': state.value, 'data-disabled': disabled ? '' : undefined,
-        class: `relative isolate block w-full cursor-grab touch-pan-y [-webkit-tap-highlight-color:transparent] rounded-full font-medium whitespace-nowrap text-neutral-600 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 aria-disabled:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 dark:text-neutral-300 ${s.host} ${className}`,
-      }, [
+      return h(Slider as Component, {
+        ref: slider,
+        value: value.value,
+        onValueChange: (next: number, details: SliderValueChangeDetails) => {
+          if (controller?.sendTo(next)) value.value = next
+          else details.cancel()
+        },
+        step: 10,
+        largeStep: 20,
+        // Running or done, it keeps the focus and takes no keys.
+        readOnly: state.value !== 'idle',
+        disabled,
+        format: statusText ? () => statusText : undefined,
+        'aria-busy': state.value === 'pending',
+        'data-glass-host': '', 'data-glass-value': '0', 'data-state': state.value,
+        class: `relative isolate block w-full cursor-grab touch-pan-y [-webkit-tap-highlight-color:transparent] rounded-full font-medium whitespace-nowrap text-neutral-600 select-none not-data-[touched]:has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#3291FF] data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 dark:text-neutral-300 ${s.host} ${className}`,
+      }, () => [
+        // The range input that takes the focus. It covers the track, so a finger exploring the screen
+        // with a screen reader finds it anywhere on it.
+        h(SliderThumb, {
+          'aria-label': label, 'data-glass-skip': '',
+          // (`!`: the Slider writes a thumb's place on it, inline.)
+          class: 'pointer-events-none inset-0! m-0! size-full [translate:none]!',
+        }),
         h('canvas', { ref: canvasRef, 'aria-hidden': true, style: { position: 'absolute', zIndex: 30, maxWidth: 'none', pointerEvents: 'none' }, width: 0, height: 0 }),
-        h('span', hidden('track', 'absolute inset-y-0 right-0 left-0'), [
+        h('span', hidden('track', 'absolute inset-y-0 start-0 end-0'), [
           h('span', { 'data-glass-slide': 'bed', class: 'absolute inset-x-0 -inset-y-2 rounded-full bg-black/[0.06] dark:bg-white/[0.1]', style: restStyle }),
           h('span', { 'data-glass-slide': 'done', class: `absolute inset-0 rounded-full opacity-0 ${fillClassName}` }),
-          h('span', { 'data-glass-slide': 'status', class: 'absolute top-0 right-full flex h-full items-center pr-3 text-neutral-900 opacity-0 dark:text-white' }, [
+          h('span', { 'data-glass-slide': 'status', class: 'absolute end-full top-0 flex h-full items-center pe-3 text-neutral-900 opacity-0 dark:text-white' }, [
             h('span', { key: lastStatus, 'data-glass-in': touched.value ? '' : undefined }, lastStatus),
           ]),
         ]),
-        h('span', hidden('label', `${centered} inset-y-0 right-0 ${s.label} ${failed.value ? 'text-red-600 dark:text-red-400' : ''}`), [
+        h('span', hidden('label', `${centered} inset-y-0 end-0 ${s.label} ${failed.value ? 'text-red-600 dark:text-red-400' : ''}`), [
           shimmers.value ? h('span', { class: 'relative' }, [
             h('span', { class: 'motion-safe:text-neutral-400 dark:motion-safe:text-neutral-500' }, text),
             h('span', { 'data-glass-slide': 'band', class: 'absolute inset-0 [transform:translateX(-75%)] text-black motion-reduce:hidden dark:text-white', style: bandOf(text.length) }, [
@@ -1007,21 +1162,21 @@ export const GlassSlideToConfirm = defineComponent({
             ]),
           ]) : text,
         ]),
-        h('span', { ...hidden('fill', `absolute -top-1 left-1 overflow-hidden rounded-full ${s.fill} ${fillClassName}`), style: restStyle }, [
+        h('span', { ...hidden('fill', `absolute start-1 -top-1 overflow-hidden rounded-full ${s.fill} ${fillClassName}`), style: restStyle }, [
           h('span', { 'data-glass-slide': 'copy', class: `${centered} top-1 ${s.copy}` }, text),
         ]),
-        h('span', hidden('thumb', `absolute top-1 left-1 z-40 flex items-center justify-center text-neutral-900 transition-colors duration-150 ${fill ? '[[data-glass-traveling]_&]:text-[color:var(--glass-slide-ink)]' : 'dark:[[data-glass-traveling]_&]:text-white'} [&_svg]:shrink-0 ${s.thumb}`), [
+        h('span', hidden('thumb', `absolute start-1 top-1 z-40 flex items-center justify-center text-neutral-900 transition-colors duration-150 ${fill ? '[[data-glass-traveling]_&]:text-[color:var(--glass-slide-ink)]' : 'dark:[[data-glass-traveling]_&]:text-white'} [[data-glass-moving][data-state=idle][data-glass-tone=dark]:not([data-glass-traveling])_&]:text-white [&_svg]:shrink-0 ${s.thumb}`), [
           h('span', { 'data-glass-slide': 'disc', class: `absolute inset-0 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.14),0_3px_8px_rgb(0_0_0/0.12)] [[data-glass-moving]_&]:opacity-0` }),
           h('span', { 'data-glass-slide': 'mark', class: `relative flex ${mirror ? MARK_GLOW : ''}` }, [
             h('span', { 'data-glass-slide': 'glyph', class: 'flex' }, [
-              icon ?? h('svg', { ...svg, 'stroke-width': 2.25 }, [h('path', { 'data-glass-slide': 'ink', d: markPath(0) })]),
+              icon ?? h('svg', { ...svg, 'stroke-width': 2.25 }, [h('path', { 'data-glass-slide': 'ink', d: markPath(0, rtl.value) })]),
             ]),
           ]),
           h('span', { 'data-glass-slide': 'spinner', class: stacked }, [
             h('svg', { ...svg, 'stroke-width': 2.5, 'data-glass-spin': '' }, [h('path', { d: 'M21 12a9 9 0 1 1-6.22-8.56' })]),
           ]),
           h('span', { 'data-glass-slide': 'check', class: `${stacked} text-[color:var(--glass-slide-ink)]` }, [
-            h('svg', { ...svg, 'stroke-width': icon ? 2.5 : 2.25 }, [h('path', { d: markPath(1) })]),
+            h('svg', { ...svg, 'stroke-width': icon ? 2.5 : 2.25 }, [h('path', { d: markPath(1, rtl.value) })]),
           ]),
         ]),
         h('span', { role: 'status', class: 'sr-only' }, statusText || (failed.value ? errorLabel ?? '' : '')),

@@ -1,11 +1,13 @@
 import type { DefineSetupFnComponent } from 'vue'
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from '@ui-sdk/vue/alert-dialog'
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/vue/dialog'
-import { computed, defineComponent, h, inject, mergeProps, provide, type Component, type InjectionKey } from 'vue'
+import { computed, defineComponent, h, inject, mergeProps, onMounted, provide, type Component, type InjectionKey } from 'vue'
+import { announceGlass } from './engine'
 import { GlassButton, type GlassButtonProps } from './glass-button'
 import { GlassCard } from './glass-card'
 import type { GlassOptics } from './glass-layer'
 import { elements, renderChild, type PartProps, type RenderPart } from './glass-parts'
+import { frameLine, usePanelDark } from './glass-surface'
 
 export { createAlertDialogController, createConfirm } from '@ui-sdk/vue/alert-dialog'
 export { createDialogController } from '@ui-sdk/vue/dialog'
@@ -19,14 +21,14 @@ const DIM = 0.3
 /**
  * The pane's own glass, tuned over a page of text, and the glass of every surface that opens
  * over the page (GlassPopup's surfaces have the same values): Card's saturation with a 60% tint
- * (white, or black on a dark page), a 10.25 px frost that lets 11% of the sharp page through
- * and is a little heavier at the rim, a bend that stays close to the edge, and a 0.3 px line:
- * black at 8% on light glass, white at 79% on dark.
+ * (white, or the controls' own grey on a dark page: PANEL_DARK), a 10.25 px frost that lets 11% of the sharp page through
+ * and is a little heavier at the rim, a bend that stays close to the edge, in the frame of a
+ * frosted Card (`frame`): the light on its rim, the dark line outside it, and its corners.
  */
 const TINT = 0.6
 const BLUR = 10.25
-const PANE: GlassOptics = { borderColor: '#000000', borderAlpha: 0.08, borderWidth: 0.3, frostMix: 0.89, frostEdge: 1.15, bendDepth: 0.7, bendCurve: 12 }
-const PANE_DARK = { tintColor: '#000000', borderColor: '#ffffff', borderAlpha: 0.79 }
+const PANE: GlassOptics = { frame: true, borderColor: '#000000', borderAlpha: 0, frostMix: 0.89, frostEdge: 1.15, bendDepth: 0.7, bendCurve: 12 }
+const PANE_DARK = { borderColor: '#ffffff', borderAlpha: 0 }
 /**
  * The pane's way in and out. It only fades and grows about its own middle, so the page the glass
  * pictured behind it is the page behind it at every size. In: up from 92% on a spring
@@ -45,9 +47,9 @@ const PANE_LAYOUT = 'flex-col gap-4 rounded-[38px] px-[22px] pt-[23px] pb-3.5'
 const WIDTH = { dialog: 'w-[min(28rem,calc(100%-2rem))]', alert: 'w-[min(20rem,calc(100%-2rem))]' }
 /** The buttons inside the pane: capsules as tall as a finger needs. */
 const ACTION =
-  'inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0'
+  'inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale] duration-150 select-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0'
 /**
- * Apple's system colours (iOS 26): the main action in systemBlue, white words on it, and a
+ * Apple's system colours: the main action in systemBlue, white words on it, and a
  * destructive answer in systemRed words on the soft button. Each has its dark-mode value.
  */
 const LOOK = {
@@ -66,6 +68,8 @@ const Parts: InjectionKey<() => typeof DIALOG | typeof ALERT> = Symbol('GlassDia
 const Modal: InjectionKey<() => boolean> = Symbol('GlassDialogModal')
 
 export const GlassDialog = defineComponent((props: GlassDialogProps, { attrs, slots }) => {
+  // The program of its glass is ready before it opens.
+  onMounted(() => announceGlass('frame', 'bend', 'pass'))
   const isAlert = () => props.alert != null && props.alert !== false
   provide(Parts, () => isAlert() ? ALERT : DIALOG)
   provide(Modal, () => isAlert() || attrs.modal !== false)
@@ -87,11 +91,13 @@ export const GlassDialogTrigger = defineComponent((options: GlassDialogTriggerPr
 export const GlassDialogContent: DefineSetupFnComponent<GlassDialogContentProps> = defineComponent((options: GlassDialogContentProps, { attrs, slots }) => {
   const parts = inject(Parts, () => DIALOG)
   const modal = inject(Modal, () => true)
+  const panel = usePanelDark()
+  // Yours over the pane's own; a line colour, width or opacity of yours draws that line inside the frame, on dark glass too.
   const optics = computed<GlassOptics>(() => {
     const custom = options.optics
     return {
-      ...PANE, ...custom,
-      dark: { ...PANE_DARK, borderColor: custom?.borderColor ?? PANE_DARK.borderColor, borderAlpha: custom?.borderAlpha ?? PANE_DARK.borderAlpha, ...custom?.dark },
+      ...PANE, ...frameLine(custom, 0.08), ...custom,
+      dark: { ...PANE_DARK, tintColor: panel.value.color, tint: options.tint ?? panel.value.tint, ...frameLine(custom, 0.79), ...custom?.dark },
     }
   })
   const cancel = (event: KeyboardEvent) => {
@@ -116,7 +122,7 @@ export const GlassDialogContent: DefineSetupFnComponent<GlassDialogContentProps>
         'data-glass-skip': '', onKeydown: cancel,
         class: ['group/glass inset-0 m-auto flex h-fit overflow-visible! text-[15px] outline-none', place, within, WIDTH[parts() === ALERT ? 'alert' : 'dialog'], PANE_LAYOUT, MOTION, className],
       }), {
-        render: ({ props, children }: RenderPart) => h(GlassCard, { tint, blur, optics: optics.value, ...props }, () => [
+        render: ({ props, children }: RenderPart) => h(GlassCard, { surface: 'liquid', tint, blur, optics: optics.value, ...props }, () => [
           h('span', { 'aria-hidden': true, class: 'pointer-events-none absolute inset-0 -z-[3] rounded-[inherit] shadow-[0_28px_70px_rgb(0_0_0/0.16)]' }),
           h(children),
         ]),

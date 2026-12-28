@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h } from 'vue'
-import { Plus } from '@lucide/vue'
-import { GlassButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { PlusIcon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 </script>
 
 <template>
@@ -9,7 +10,7 @@ import { GlassButton } from 'nuxt-vue-liquid-glass'
     <div aria-hidden="true" class="absolute inset-0 -z-10 flex flex-col justify-between">
       <span v-for="(_, i) in 33" :key="i" class="h-px bg-black/10 dark:bg-white/10" />
     </div>
-    <GlassButton size="xl" :tint="0.3" class="rounded-2xl" :icon="h(Plus)" icon-position="start">New project</GlassButton>
+    <GlassButton size="xl" class="rounded-2xl" :icon="h(HugeiconsIcon, { icon: PlusIcon })" icon-position="start">New project</GlassButton>
     <GlassButton size="xl" material="tinted" class="rounded-2xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
       Open
     </GlassButton>

@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
-import { RotateCcw, Trash2 } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Delete02Icon, RotateCcwIcon } from '@hugeicons/core-free-icons'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import {
-  Checkbox, createConfirm, GlassButton, GlassDialog, GlassDialogClose, GlassDialogContent,
-  GlassDialogDescription, GlassDialogFooter, GlassDialogIcon, GlassDialogTitle,
-} from 'nuxt-vue-liquid-glass'
+  createConfirm,
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogIcon,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 
 const ask = createConfirm()
 const emptied = ref(false)
@@ -34,15 +43,15 @@ function fade(i: number) {
         <span class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10" />
       </span>
     </div>
-    <GlassButton v-if="emptied" size="lg" :icon="h(RotateCcw)" icon-position="start" @click="emptied = false">
+    <GlassButton v-if="emptied" size="lg" :icon="h(HugeiconsIcon, { icon: RotateCcwIcon })" icon-position="start" @click="emptied = false">
       Put them back
     </GlassButton>
-    <GlassButton v-else size="lg" :icon="h(Trash2)" icon-position="start" @click="void empty()">
+    <GlassButton v-else size="lg" :icon="h(HugeiconsIcon, { icon: Delete02Icon })" icon-position="start" @click="void empty()">
       Empty Trash
     </GlassButton>
     <GlassDialog alert :controller="ask.controller">
       <GlassDialogContent>
-        <GlassDialogIcon><Trash2 /></GlassDialogIcon>
+        <GlassDialogIcon><HugeiconsIcon :icon="Delete02Icon" /></GlassDialogIcon>
         <GlassDialogTitle>Empty the trash?</GlassDialogTitle>
         <GlassDialogDescription>Three boards will be deleted for good. You can’t undo this.</GlassDialogDescription>
         <div class="flex [&>div]:gap-2 [&_[role=checkbox]]:translate-y-0.5">

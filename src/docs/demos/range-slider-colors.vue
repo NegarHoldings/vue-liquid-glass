@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RangeSlider } from 'nuxt-vue-liquid-glass'
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 
 const colors = { Blue: undefined, Green: '#34c759', Orange: '#ff9500', Pink: '#ff2d55' }
 </script>

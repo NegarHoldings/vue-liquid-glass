@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { ChevronDown, Pencil, Copy, Share2, Trash2 } from '@lucide/vue'
-import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ChevronDownIcon, CopyIcon, Delete02Icon, PencilIcon, Share08Icon } from '@hugeicons/core-free-icons'
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuTrigger,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+} from '@/components/liquid-glass/glass-dropdown-menu'
 
 // The grid makes the refraction visible against a plain background.
 const rows = 7
@@ -20,13 +27,13 @@ function fade(i: number) {
       </span>
     </div>
     <GlassDropdownMenu>
-      <GlassDropdownMenuTrigger class="h-12 px-6 text-[15px]">Actions <ChevronDown class="opacity-60" /></GlassDropdownMenuTrigger>
+      <GlassDropdownMenuTrigger class="h-12 px-6 text-[15px]">Actions <HugeiconsIcon :icon="ChevronDownIcon" class="opacity-60" /></GlassDropdownMenuTrigger>
       <GlassDropdownMenuContent>
-        <GlassDropdownMenuItem><Pencil /> Rename</GlassDropdownMenuItem>
-        <GlassDropdownMenuItem><Copy /> Duplicate</GlassDropdownMenuItem>
-        <GlassDropdownMenuItem><Share2 /> Share</GlassDropdownMenuItem>
+        <GlassDropdownMenuItem><HugeiconsIcon :icon="PencilIcon" /> Rename</GlassDropdownMenuItem>
+        <GlassDropdownMenuItem><HugeiconsIcon :icon="CopyIcon" /> Duplicate</GlassDropdownMenuItem>
+        <GlassDropdownMenuItem><HugeiconsIcon :icon="Share08Icon" /> Share</GlassDropdownMenuItem>
         <GlassDropdownMenuSeparator />
-        <GlassDropdownMenuItem destructive><Trash2 /> Delete</GlassDropdownMenuItem>
+        <GlassDropdownMenuItem destructive><HugeiconsIcon :icon="Delete02Icon" /> Delete</GlassDropdownMenuItem>
       </GlassDropdownMenuContent>
     </GlassDropdownMenu>
   </div>

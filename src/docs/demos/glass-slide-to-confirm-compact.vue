@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GlassSlideToConfirm } from 'nuxt-vue-liquid-glass'
+import { GlassSlideToConfirm } from '@/components/liquid-glass/glass-slide-to-confirm'
 
 const send = () => new Promise((resolve) => setTimeout(resolve, 1400))
 </script>

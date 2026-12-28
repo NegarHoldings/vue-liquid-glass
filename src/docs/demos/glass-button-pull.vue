@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Plus, Mic } from '@lucide/vue'
-import { GlassButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Mic01Icon, PlusIcon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 
 const TICKS = 61
 </script>
@@ -15,17 +16,17 @@ const TICKS = 61
         :style="{ opacity: Math.min(1, (1 - Math.abs(i - (TICKS - 1) / 2) / ((TICKS - 1) / 2)) / 0.4) }"
       />
     </div>
-    <GlassButton size="lg" :tint="0.2" aria-label="Add" class="w-12 !px-0">
-      <Plus />
+    <GlassButton size="lg" aria-label="Add" class="w-12 !px-0">
+      <HugeiconsIcon :icon="PlusIcon" />
     </GlassButton>
-    <GlassButton size="lg" :tint="0.2">Hold and drag</GlassButton>
+    <GlassButton size="lg">Hold and drag</GlassButton>
     <GlassButton
       size="lg"
       material="tinted"
       aria-label="Record"
       class="w-12 bg-neutral-900 !px-0 text-white dark:bg-white dark:text-neutral-900"
     >
-      <Mic />
+      <HugeiconsIcon :icon="Mic01Icon" />
     </GlassButton>
   </div>
 </template>

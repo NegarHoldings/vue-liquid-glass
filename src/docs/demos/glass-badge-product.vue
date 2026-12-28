@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GlassBadge } from 'nuxt-vue-liquid-glass'
+import { GlassBadge } from '@/components/liquid-glass/glass-badge'
 </script>
 
 <template>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { GlassBadge } from 'nuxt-vue-liquid-glass'
+import { GlassBadge } from '@/components/liquid-glass/glass-badge'
 
-const month = ref('Kasım')
+const month = ref('November')
 onMounted(() => {
-  month.value = new Intl.DateTimeFormat('tr-TR', { month: 'long' }).format(new Date())
+  month.value = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date())
 })
 </script>
 

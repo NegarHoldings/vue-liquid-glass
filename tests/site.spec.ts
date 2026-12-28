@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { catalog, pages } from '../src/docs/content'
+import { blocksOf } from '../src/docs/page-blocks'
 import { docsPath } from '../src/site/i18n'
 
 const issues = new WeakMap<Page, string[]>()
@@ -22,7 +23,7 @@ test('landing confirms via keyboard, opens component docs and reveals the actual
   await page.goto('/')
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
-  await page.getByRole('slider').press('End')
+  await page.locator('[data-hero]').getByRole('slider').press('End')
   await expect(page).toHaveURL(/\/docs\/?$/)
   await page.locator('#components').getByRole('link', { name: 'Button', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Button')
@@ -33,35 +34,105 @@ test('landing confirms via keyboard, opens component docs and reveals the actual
   const footer = page.getByRole('contentinfo')
   await expect(page.getByRole('banner').getByRole('link', brand)).toHaveAttribute('href', '/')
   await expect(footer.getByRole('link', brand)).toHaveAttribute('href', '/')
-  await expect(footer.getByRole('link', { name: 'Onur Gültekin', exact: true })).toHaveAttribute('href', 'https://github.com/onurgultekin')
-  await footer.getByRole('link', { name: 'Türkçe' }).click()
-  await expect(page).toHaveURL(/\/tr\/docs\/button\/?$/)
-  await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
-  await expect(page.locator('#preview').getByRole('tab', { name: 'Kod', exact: true })).toBeVisible()
+  await expect(footer.getByRole('link', { name: 'Supported by Negar Holdings' })).toHaveAttribute('href', 'https://negarholdings.com/')
   await footer.getByRole('link', brand).click()
-  await expect(page).toHaveURL(/\/tr\/?$/)
-  await expect(page.getByRole('slider')).toBeVisible()
+  await expect(page).toHaveURL('/')
+  await expect(page.locator('[data-hero]').getByRole('slider')).toBeVisible()
 })
 
-test('mobile menu, theme persistence and documentation navigation in Turkish', async ({ page }) => {
+test('mobile menu, theme persistence and documentation navigation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/tr/docs/tabs')
+  await page.goto('/docs/tabs')
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Menü', exact: true }).click()
-  await page.getByRole('dialog').getByRole('link', { name: 'Kurulum' }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Installation' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kurulum')
-  await page.getByRole('button', { name: 'Temayı değiştir' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Installation')
+  await page.getByRole('button', { name: 'Toggle theme' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('main')).toContainText('nuxt-vue-liquid-glass/style.css')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await page.getByRole('button', { name: 'Menü', exact: true }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await page.getByRole('dialog').getByRole('link', brand).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page).toHaveURL(/\/tr\/?$/)
+  await expect(page).toHaveURL('/')
+})
+
+test('the install command follows the package manager, by click and by arrow key, and the choice is kept', async ({ page }) => {
+  await page.goto('/docs/tabs')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const command = page.locator('article [role="tabpanel"] code').filter({ hasText: 'shadcn-vue' })
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  await expect(command).toHaveText(/^npx shadcn-vue@[\d.]+ add https:\/\/\S+\/r\/tabs\.json$/)
+  await tab('pnpm').click()
+  await expect(command).toHaveText(/^pnpm dlx shadcn-vue@/)
+  await tab('pnpm').press('ArrowLeft')
+  await expect(tab('bun')).toBeFocused()
+  await expect(command).toHaveText(/^bunx --bun shadcn-vue@/)
+  await page.goto('/')
+  const start = page.locator('#start')
+  await expect(start.getByRole('button', { name: /^Copy: bunx --bun .*\/r\/liquid-glass\.json$/ })).toBeVisible()
+  await start.getByRole('button', { name: 'Claude', exact: true }).click()
+  await expect(start.getByRole('button', { name: /^Copy: Add Liquid Glass .*\/llms\.txt .*bunx --bun / })).toBeVisible()
+  await start.getByRole('button', { name: 'pnpm', exact: true }).click()
+  await expect(start.getByRole('button', { name: /^Copy: pnpm dlx / })).toBeVisible()
+})
+
+test('only the docs sidebar and the mobile menu link to the React version', async ({ page }) => {
+  const react = page.locator('a[href*="onemorethink.dev"], a[href*="bilalgursen"], a[href*="onurgultekin"]')
+  for (const path of ['/', '/changelog', '/docs/sweep']) {
+    await page.goto(path)
+    await expect(page.locator('main a, footer a').first()).toBeAttached()
+    await expect(react).toHaveCount(path === '/' ? 0 : 1)
+  }
+  await expect(page.getByRole('complementary').getByRole('link', { name: /React/ })).toHaveAttribute('href', 'https://liquidglass.onemorethink.dev/docs')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('style#glass-critical')).toHaveCount(0) // hydrated: a click before is lost
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: /React/ })).toHaveAttribute('href', 'https://liquidglass.onemorethink.dev/docs')
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'RealMrHex', includeHidden: true })).toHaveAttribute('href', 'https://github.com/RealMrHex')
+})
+
+test('only the page turns make a sound', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { sounds: number }
+    w.sounds = 0
+    for (const node of [AudioBufferSourceNode, OscillatorNode]) {
+      const start = node.prototype.start
+      node.prototype.start = function (...args) { w.sounds++; return start.apply(this, args) }
+    }
+  })
+  const sounds = () => page.evaluate(() => (window as unknown as { sounds: number }).sounds)
+  await page.goto('/docs/tabs')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  await page.locator('main').getByText('pnpm', { exact: true }).first().click()
+  await page.getByRole('complementary').getByRole('link', { name: /^Card/ }).click({ timeout: 5000 })
+  await expect(page).toHaveURL(/\/docs\/card/)
+  await page.waitForTimeout(300)
+  expect(await sounds()).toBe(0)
+  await page.getByRole('banner').getByRole('button', { name: 'Toggle theme' }).click()
+  await expect.poll(sounds, { timeout: 8000 }).toBeGreaterThan(0)
+})
+
+test('the footer lens rests on the name, follows the pointer and stays out of the way of the keyboard', async ({ page }) => {
+  await page.goto('/docs/ai')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const area = page.locator('footer [data-glass-magnifier]')
+  const lens = area.locator('[data-magnifier-lens]')
+  await area.scrollIntoViewIfNeeded()
+  await expect(lens).toHaveAttribute('data-glass-ready', '')
+  await expect(area).toHaveAttribute('aria-hidden', 'true')
+  await expect(area).not.toHaveAttribute('tabindex')
+  const box = (await area.boundingBox())!
+  const middle = async () => { const b = (await lens.boundingBox())!; return b.x + b.width / 2 - box.x }
+  expect(await middle()).toBeGreaterThan(box.width / 2)
+  await page.mouse.move(box.x + box.width * .25, box.y + box.height / 2, { steps: 5 })
+  await expect.poll(async () => Math.abs(await middle() - box.width * .25)).toBeLessThan(3)
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Back to top' }).click()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
 test('source registry, Markdown and package download match the local build', async ({ page, request }) => {
@@ -78,10 +149,8 @@ test('source registry, Markdown and package download match the local build', asy
   const source = (await (await request.get('/r/button.json')).json()).files
   expect(source.find((file: { path: string }) => file.path.endsWith('/glass-button.ts')).content)
     .toEqual(readFileSync('src/components/liquid-glass/glass-button.ts', 'utf8'))
-  for (const prefix of ['', '/tr']) {
-    const index = await (await request.get(prefix + '/llms.txt')).text()
-    for (const p of pages) expect(index).toContain(prefix + '/docs/' + p.slug + '.md')
-  }
+  const index = await (await request.get('/llms.txt')).text()
+  for (const p of pages) expect(index).toContain('/docs/' + p.slug + '.md')
 })
 
 test('all detail pages hydrate on a narrow screen without script errors or horizontal page scroll', async ({ page }) => {
@@ -94,18 +163,105 @@ test('all detail pages hydrate on a narrow screen without script errors or horiz
       expect(await response?.text()).toContain('data-demo="' + p.hero + '"')
       await expect(page.locator('style#glass-critical')).toHaveCount(0)
       await expect(page.locator('[data-demo="' + p.hero + '"]')).toBeVisible()
-      await expect(page.locator('article [data-demo]')).toHaveCount(p.examples.length + 1)
+      await expect(page.locator('article [data-demo]')).toHaveCount(blocksOf(p).filter(block => block.type === 'demo').length + 1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth), p.slug).toBeLessThanOrEqual(390)
       expect(issues.get(page), p.slug).toEqual([])
     })
   }
 })
 
+test('copying the install command turns the title and hands back to plain text', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const start = page.locator('#start'), title = start.getByRole('heading')
+  await expect(title).toHaveText('Ready when you are.')
+  await start.getByRole('button', { name: 'Cursor', exact: true }).click()
+  await start.getByRole('button', { name: /^Copy: / }).click()
+  await expect(title).toHaveAccessibleName('Now ask Cursor.')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('/llms.txt')
+  // The letters that turn are gone once they have arrived, and the first words come back.
+  await expect(title.locator('[aria-hidden]')).toHaveCount(0)
+  await expect(title).toHaveAccessibleName('Ready when you are.', { timeout: 8000 })
+})
+
+test('the cards under the museum do what they say', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const card = (title: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) }).last()
+  const keyboard = card('It knows the keyboard.')
+  await keyboard.getByRole('radio', { name: 'Day' }).click()
+  await keyboard.getByRole('button', { name: 'Right arrow key' }).click()
+  await expect(keyboard.getByRole('radio', { name: 'Week' })).toBeChecked()
+  // The bead swings, the page draws, and then it draws nothing at all.
+  const rest = card('It rests when you do.')
+  await rest.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
+  await page.mouse.move(2, 2)
+  await expect(rest.getByText('At rest')).toBeVisible({ timeout: 12_000 })
+  await expect(rest.locator('b')).toHaveText('0')
+  await rest.getByRole('button', { name: 'Flick the bead' }).press('Enter')
+  await expect(rest.getByText('Drawing')).toBeVisible()
+  await expect(rest.locator('b')).not.toHaveText('0')
+  await expect(rest.getByText('At rest')).toBeVisible({ timeout: 12_000 })
+  const plain = card('It is never a blank box.')
+  const button = plain.getByRole('button', { name: 'Play' })
+  await expect(button.locator('canvas').first()).toBeVisible()
+  await plain.getByRole('switch', { name: 'WebGL2' }).click()
+  await expect(button.locator('canvas').first()).toBeHidden()
+  await expect(button).toBeVisible()
+})
+
+test('the landing museum goes round without an end, and its components work', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const row = page.locator('[data-museum]')
+  const stands = row.locator('[data-demo]')
+  const count = await stands.count()
+  expect(new Set(await stands.evaluateAll(all => all.map(el => el.getAttribute('data-demo')))).size).toBe(count)
+  await row.scrollIntoViewIfNeeded()
+  await row.hover({ position: { x: 5, y: 5 } })
+  /** What stands in the middle of the row, and whether the row is filled from edge to edge with mounted components. */
+  const look = () => row.evaluate((el) => {
+    const all = [...el.querySelectorAll('[data-demo]')], width = el.clientWidth
+    const boxes = all.map((s, i) => ({ i, left: s.getBoundingClientRect().left, right: s.getBoundingClientRect().right, empty: !s.childElementCount }))
+      .filter(b => b.right > 0 && b.left < width).sort((a, b) => a.left - b.left)
+    return {
+      middle: boxes.find(b => b.right > width / 2 - 11)!.i,
+      full: boxes[0]!.left <= 21 && boxes.at(-1)!.right >= width - 21 && boxes.every((b, n) => !n || Math.abs(b.left - boxes[n - 1]!.right - 20) < 1),
+      empty: boxes.some(b => b.empty),
+    }
+  })
+  const first = await look()
+  const lap = await row.evaluate(el => (el.querySelectorAll('li')[1]!.offsetLeft - el.querySelector('li')!.offsetLeft) * el.querySelectorAll('li').length)
+  for (const way of [1, -1]) {
+    for (let n = 0; n < 11; n++) {
+      await row.evaluate((el, by) => { el.scrollLeft += by }, way * lap / 8)
+      await expect.poll(look).toMatchObject({ full: true, empty: false })
+    }
+  }
+  expect((await look()).middle).toBe(first.middle)
+  // Held while pointed at, and on its way again afterwards.
+  const at = () => row.evaluate(el => el.scrollLeft)
+  const held = await at()
+  await page.waitForTimeout(1600)
+  expect(await at()).toBe(held)
+  await page.mouse.move(2, 80)
+  await expect.poll(at).toBeGreaterThan(held + 5)
+  // Carried by a stand with the mouse.
+  const box = (await row.boundingBox())!
+  await page.mouse.move(box.x + 700, box.y + 12)
+  const from = await at()
+  await page.mouse.down()
+  await page.mouse.move(box.x + 400, box.y + 12, { steps: 6 })
+  expect(await at()).toBeGreaterThan(from + 200)
+  await page.mouse.up()
+})
+
 test('dragging the landing slide opens the gallery with motion enabled', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
-  const slider = page.getByRole('slider')
+  const slider = page.locator('[data-hero] [data-glass-host][data-state]')
   await expect(slider).toHaveAttribute('data-state', 'idle')
   await page.waitForFunction(() => !document.querySelector('[data-sweep-keep]')?.parentElement?.getAnimations().some(a => a.playState === 'running'))
   const rect = await slider.boundingBox()
@@ -121,9 +277,9 @@ test('dragging the landing slide opens the gallery with motion enabled', async (
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tabs')
 })
 
-test.describe('language follows the selected URL', () => {
+test.describe('a browser in another language', () => {
   test.use({ locale: 'tr-TR', reducedMotion: 'reduce' })
-  test('a Turkish browser opens English first and can switch languages without losing the section', async ({ page }) => {
+  test('opens the English site and keeps the section across a reload', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('style#glass-critical')).toHaveCount(0)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -132,14 +288,8 @@ test.describe('language follows the selected URL', () => {
     await page.goto('/docs/tabs/?sample=1#preview')
     await expect(page.locator('style#glass-critical')).toHaveCount(0)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    await page.locator('footer a[hreflang="tr"]').click()
-    await expect(page).toHaveURL(/\/tr\/docs\/tabs\/?\?sample=1#preview$/)
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
     await page.reload()
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
     await expect(page.locator('style#glass-critical')).toHaveCount(0)
-    await expect(page.locator('footer a[hreflang="en"]')).toHaveAttribute('href', /#preview$/)
-    await page.locator('footer a[hreflang="en"]').click()
     await expect(page).toHaveURL(/\/docs\/tabs\/?\?sample=1#preview$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   })
@@ -152,12 +302,12 @@ test('Docs opens on hover, the highlight follows its neighbours and keyboard nav
   const trigger = nav.getByRole('button', { name: 'Docs' })
   const highlight = nav.locator('.dock-highlight')
   const menu = page.locator('#docs-panel')
-  const components = nav.getByRole('link', { name: 'Components', exact: true })
+  const installation = nav.getByRole('link', { name: 'Installation', exact: true })
   await trigger.hover()
   await expect(menu).toBeVisible()
   await expect(highlight).toHaveCSS('opacity', '1')
   const initialX = (await highlight.boundingBox())!.x
-  await components.hover()
+  await installation.hover()
   await expect(menu).toBeHidden()
   await expect.poll(async () => (await highlight.boundingBox())!.x).toBeGreaterThan(initialX + 30)
   await trigger.focus()
@@ -169,9 +319,9 @@ test('Docs opens on hover, the highlight follows its neighbours and keyboard nav
   await expect(trigger).toBeFocused()
   await expect(menu).toBeHidden()
   await trigger.press('ArrowRight')
-  await expect(components).toBeFocused()
-  await components.press('Enter')
-  await expect(page).toHaveURL(/\/docs\/?$/)
+  await expect(installation).toBeFocused()
+  await installation.press('Enter')
+  await expect(page).toHaveURL(/\/docs\/installation\/?$/)
 })
 
 test('a live example keeps its selection when opening and closing the Vue code', async ({ page }) => {
@@ -193,15 +343,41 @@ test('desktop table of contents tracks scrolling, including with reduced motion'
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const list = page.getByRole('navigation', { name: 'On this page' })
   const marker = list.locator('span[aria-hidden]')
-  const installation = list.getByRole('link', { name: 'Installation' })
+  const usage = list.getByRole('link', { name: 'Usage' })
   await expect(marker).toBeVisible()
-  await expect(list.locator('[aria-current="location"]')).toHaveText('Preview')
+  await expect(list.locator('[aria-current="location"]')).toHaveText('Installation')
   const y = (await marker.boundingBox())!.y
-  await installation.click()
-  await expect(installation).toHaveAttribute('aria-current', 'location')
+  await usage.click()
+  await expect(usage).toHaveAttribute('aria-current', 'location')
   await expect.poll(async () => (await marker.boundingBox())!.y).toBeGreaterThan(y)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(marker).toHaveCSS('transition-property', 'none')
-  await page.locator('#api').evaluate(el => el.scrollIntoView())
-  await expect(list.getByRole('link', { name: 'API' })).toHaveAttribute('aria-current', 'location')
+  await page.locator('#api-reference').evaluate(el => el.scrollIntoView())
+  await expect(list.getByRole('link', { name: 'API reference' })).toHaveAttribute('aria-current', 'location')
+})
+
+test('a component page opens its changes, and all of them lead to the changelog for that component', async ({ page }) => {
+  await page.goto('/docs/date-reel')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const news = page.locator('details[data-news]')
+  await news.locator('summary').click()
+  await news.getByRole('link', { name: /All changes/ }).click()
+  await expect(page).toHaveURL(/\/changelog\/?\?c=date-reel$/)
+  await expect(page.getByRole('combobox', { name: 'Component' })).toHaveValue('date-reel')
+  const main = page.locator('main article')
+  await expect(main).toContainText('With reduced motion on, the mouse wheel')
+  await expect(main).not.toContainText('Tab Bar holds the main sections')
+})
+
+test('the card playground writes the code of what it shows', async ({ page }) => {
+  await page.goto('/docs/card')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const playground = page.locator('[data-playground]')
+  await playground.getByRole('radiogroup', { name: 'Tint' }).getByText('Tinted').click()
+  await playground.getByRole('button', { name: 'Blue' }).click()
+  await playground.getByRole('radiogroup', { name: 'Page' }).getByText('Dark').click()
+  await expect(playground.locator('[data-glass-host]').first()).toHaveAttribute('data-glass-tone', 'dark')
+  await playground.getByRole('button', { name: 'Code' }).click()
+  await expect(playground.locator('pre')).toContainText('tint-amount="tinted"')
+  await expect(playground.locator('pre')).toContainText('tint-color="#0088ffb3"')
 })

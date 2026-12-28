@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Checkbox } from 'nuxt-vue-liquid-glass'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 
 const colors = { Blue: undefined, Green: '#34c759', Orange: '#ff9500', Pink: '#ff2d55' }
 </script>

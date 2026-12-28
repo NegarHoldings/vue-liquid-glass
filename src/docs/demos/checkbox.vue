@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Checkbox } from 'nuxt-vue-liquid-glass'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 
 const remember = ref(true)
 </script>

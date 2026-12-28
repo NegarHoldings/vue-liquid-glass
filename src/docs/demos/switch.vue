@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Switch } from 'nuxt-vue-liquid-glass'
+import { Switch } from '@/components/liquid-glass/controls/Switch'
 
 const on = ref(true)
 </script>

@@ -1,45 +1,62 @@
-# Liquid Glass UI for Vue and Nuxt
+<div align="center">
 
-[Live demos](https://onurgultekin.github.io/vue-liquid-glass/) · [Documentation](https://onurgultekin.github.io/vue-liquid-glass/docs/) · [Türkçe dokümantasyon](https://onurgultekin.github.io/vue-liquid-glass/tr/docs/) · [Repository](https://github.com/onurgultekin/vue-liquid-glass) · [Report an issue](https://github.com/onurgultekin/vue-liquid-glass/issues)
+<a href="https://negarholdings.github.io/vue-liquid-glass/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/images/banner-dark.webp">
+    <img src=".github/images/banner-light.webp" alt="Liquid Glass: What a Vue! Liquid glass components with real refraction, for Vue 3 and Nuxt." width="100%">
+  </picture>
+</a>
 
-A Vue 3 port of [Bilal Abdullah Gürşen’s original React project, Liquid Glass UI](https://github.com/bilalgursen/liquid-glass). The library ships ES modules, TypeScript declarations and a stylesheet. Its interactive components use Vue slots, events and `v-model`. The documentation runs on Nuxt 4 with SSR and static generation.
+<br><br>
 
-[English](#quick-start) · [Türkçe](#hızlı-başlangıç) · [Development](#development) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[![Version](https://img.shields.io/badge/version-4.0.7-0b0b0c?style=flat-square)](https://negarholdings.github.io/vue-liquid-glass/changelog/)
+[![Vue 3.5+](https://img.shields.io/badge/Vue-3.5+-42b883?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org)
+[![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00dc82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
+[![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![MIT License](https://img.shields.io/badge/license-MIT-3291ff?style=flat-square)](LICENSE)
 
-**[1.0.0 release notes](https://onurgultekin.github.io/vue-liquid-glass/changelog/)** · Explore 12 new components in 36 live examples. Try dragging between destinations with GlassDock, opening a GlassBottomSheet or playing a track with GlassMediaPlayer.
+**[Website](https://negarholdings.github.io/vue-liquid-glass/)** · **[Documentation](https://negarholdings.github.io/vue-liquid-glass/docs/)** · **[Changelog](https://negarholdings.github.io/vue-liquid-glass/changelog/)** · **[Report an issue](https://github.com/NegarHoldings/vue-liquid-glass/issues)**
+
+</div>
+
+## What it is
+
+Glass that bends what is behind it, drawn with WebGL2, in 22 components you copy into your project and own.
+
+- **Real refraction.** Each surface bends, frosts and lights the page behind it, and follows a press or a drag.
+- **Made for Vue.** Slots, events, `v-model` and full TypeScript types.
+- **Ready for Nuxt.** The controls are in the server's HTML. No module, no `ClientOnly`.
+- **Never a blank box.** Without WebGL2 the same components fall back to CSS glass.
+- **For everyone.** Keyboard, screen readers, reduced motion, dark mode and right-to-left pages.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/components-dark.webp">
+  <img src=".github/images/components-light.webp" alt="Tab bar, card, menu, date reel, slider, switch, checkbox, button group, tabs, slide to confirm and search, all in glass" width="100%">
+</picture>
 
 ## Quick start
 
-Nuxt is optional. Run this command in a Vue 3.5+ or Nuxt project.
+You need Vue 3.5+, Tailwind CSS 4 and a `components.json`, which `npx shadcn-vue init` makes. Then add every component:
 
 ```sh
-npm install nuxt-vue-liquid-glass@1.0.0
+npx shadcn-vue@2.9.0 add https://negarholdings.github.io/vue-liquid-glass/r/liquid-glass.json
 ```
 
-**Vue** — import the stylesheet once, for example in `src/main.ts`.
+Or only the one you want:
 
-```ts
-import 'nuxt-vue-liquid-glass/style.css'
+```sh
+npx shadcn-vue@2.9.0 add https://negarholdings.github.io/vue-liquid-glass/r/tabs.json
 ```
 
-**Nuxt** — register that same stylesheet in `nuxt.config.ts`. The components handle client-side rendering effects after mount. No plugin or `ClientOnly` wrapper is required.
-
-```ts
-export default defineNuxtConfig({
-  css: ['nuxt-vue-liquid-glass/style.css'],
-})
-```
-
-**Use the same component in either framework.** Put this in a Vue single-file component.
+The source lands in `components/liquid-glass/`. There is no stylesheet to import.
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { GlassButton, GlassTabs, Switch } from 'nuxt-vue-liquid-glass'
+import { GlassButton, GlassTabs, Switch } from '@/components/liquid-glass'
 
 const view = ref('week')
 const alerts = ref(true)
-const saved = ref(false)
 const options = [
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
@@ -49,101 +66,76 @@ const options = [
 <template>
   <GlassTabs v-model="view" aria-label="View" :options="options" />
   <Switch v-model="alerts" label="Notifications" />
-  <GlassButton @click="saved = true">{{ saved ? 'Saved' : 'Save' }}</GlassButton>
+  <GlassButton>Save</GlassButton>
 </template>
 ```
 
-Vue 3.5+ is the peer dependency. The package installs `@ui-sdk/core` and `@ui-sdk/vue` together at `0.1.0-beta.13`. The compiled stylesheet contains the utilities used by the components. The live examples also use Tailwind CSS 4 for their own layout and `@lucide/vue` for icons. Those are optional when using the prebuilt kit. If an example imports a UI SDK primitive directly, include the pinned packages in your own dependencies.
+With a single component installed, import from its own file, such as `@/components/liquid-glass/glass-tabs`.
 
-For manual dark mode set `data-theme="dark"` or `class="dark"` on an ancestor. Provide a visible backdrop, such as lines, text or opaque shapes, to reveal refraction. SSR renders the controls with CSS before the WebGL2 layer mounts. Browsers without WebGL2 retain the CSS fallback. Some effects, like a full-page sweep, also depend on browser support for view transitions.
+> [!TIP]
+> Glass needs something to bend. Put it over a photo, a pattern, text or colour to see the refraction.
 
-**Local archive option.** Download the published `.tgz` from [Installation](https://onurgultekin.github.io/vue-liquid-glass/docs/installation/). To build from source, run `npm ci`, `npm run typecheck` and `npm run archive` at the root of the checkout using a supported Node.js version listed under [Development](#development). The local build writes the archive to `public/`. Copy the archive into your application and run `npm install ./nuxt-vue-liquid-glass-1.0.0.tgz` there.
+<details>
+<summary><b>Dark mode</b></summary>
 
-## Hızlı başlangıç
+<br>
 
-Vue 3.5+ ile paketi kullanmak için Nuxt gerekmez. Aşağıdaki komutu Vue veya Nuxt projenin kökünde çalıştır.
+The glass reads the colours of your page, so it follows the theme system you use. To switch by hand, set `data-theme="dark"` or `class="dark"` on an ancestor.
+
+</details>
+
+<details>
+<summary><b>As a package, without Tailwind</b></summary>
+
+<br>
+
+Download the `.tgz` from [Installation](https://negarholdings.github.io/vue-liquid-glass/docs/installation/) and install the file:
 
 ```sh
-npm install nuxt-vue-liquid-glass@1.0.0
+npm install ./nuxt-vue-liquid-glass-4.0.7.tgz
 ```
 
-**Vue** — `src/main.ts` içinde `import 'nuxt-vue-liquid-glass/style.css'` satırını bir kez ekle.
+Import from `nuxt-vue-liquid-glass`, and add `nuxt-vue-liquid-glass/style.css` once: in `src/main.ts`, or in the `css` array of `nuxt.config.ts`.
 
-**Nuxt** — `nuxt.config.ts` içinde `css: ['nuxt-vue-liquid-glass/style.css']` kullan. Bileşenler SSR ile çalışır. Ek bir Nuxt modülü veya `ClientOnly` gerekmez.
+</details>
 
-```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-import { GlassButton, Switch } from 'nuxt-vue-liquid-glass'
+<details>
+<summary><b>With a coding agent</b></summary>
 
-const bildirimler = ref(true)
-const kaydedildi = ref(false)
-</script>
+<br>
 
-<template>
-  <Switch v-model="bildirimler" label="Bildirimler" />
-  <GlassButton @click="kaydedildi = true">
-    {{ kaydedildi ? 'Kaydedildi' : 'Kaydet' }}
-  </GlassButton>
-</template>
-```
+Point it at [llms.txt](https://negarholdings.github.io/vue-liquid-glass/llms.txt), or give it [the skill](skills/liquid-glass/SKILL.md) in this repository.
 
-Paket gerekli UI SDK bağımlılıklarını kurar ve derlenmiş stilleri içerir. Örneklerdeki ek yerleşim sınıfları için Tailwind CSS 4, simgeler için `@lucide/vue` kullanılır. Bu iki bağımlılık hazır paketi kullanırken isteğe bağlıdır. Koyu tema için bir üst öğeye `data-theme="dark"` veya `class="dark"` ekle. WebGL2 desteklenmediğinde bileşenlerin CSS görünümü korunur.
+</details>
 
-**Yerel arşiv seçeneği.** [Kurulum](https://onurgultekin.github.io/vue-liquid-glass/tr/docs/installation/) sayfasından yayımlanan `.tgz` dosyasını indir. Kaynaktan derlemek için Node.js 24 serisinde 24.15.0 veya üzerini ya da Node.js 26 kullanarak bu deponun kökünde sırasıyla `npm ci`, `npm run typecheck` ve `npm run archive` çalıştır. Derleme, arşivi `public/` klasörüne yazar. Arşivi uygulamana kopyala ve uygulama klasöründe `npm install ./nuxt-vue-liquid-glass-1.0.0.tgz` çalıştır.
+## Components
 
-## Development
+| | |
+| --- | --- |
+| **Actions** | [Button](https://negarholdings.github.io/vue-liquid-glass/docs/button/) · [Action Button](https://negarholdings.github.io/vue-liquid-glass/docs/action-button/) · [Button Group](https://negarholdings.github.io/vue-liquid-glass/docs/button-group/) · [Slide to Confirm](https://negarholdings.github.io/vue-liquid-glass/docs/slide-to-confirm/) |
+| **Navigation** | [Tab Bar](https://negarholdings.github.io/vue-liquid-glass/docs/tab-bar/) · [Tabs](https://negarholdings.github.io/vue-liquid-glass/docs/tabs/) · [Search](https://negarholdings.github.io/vue-liquid-glass/docs/search/) |
+| **Inputs** | [Input](https://negarholdings.github.io/vue-liquid-glass/docs/input/) · [Select](https://negarholdings.github.io/vue-liquid-glass/docs/select/) · [Slider](https://negarholdings.github.io/vue-liquid-glass/docs/slider/) · [Switch](https://negarholdings.github.io/vue-liquid-glass/docs/switch/) · [Checkbox](https://negarholdings.github.io/vue-liquid-glass/docs/checkbox/) · [Date Reel](https://negarholdings.github.io/vue-liquid-glass/docs/date-reel/) |
+| **Overlays** | [Dialog](https://negarholdings.github.io/vue-liquid-glass/docs/dialog/) · [Popover](https://negarholdings.github.io/vue-liquid-glass/docs/popover/) · [Menu](https://negarholdings.github.io/vue-liquid-glass/docs/menu/) · [Dropdown Menu](https://negarholdings.github.io/vue-liquid-glass/docs/dropdown-menu/) · [Toast](https://negarholdings.github.io/vue-liquid-glass/docs/toast/) |
+| **Content** | [Card](https://negarholdings.github.io/vue-liquid-glass/docs/card/) · [Badge](https://negarholdings.github.io/vue-liquid-glass/docs/badge/) · [Accordion](https://negarholdings.github.io/vue-liquid-glass/docs/accordion/) |
+| **Effects** | [Sweep](https://negarholdings.github.io/vue-liquid-glass/docs/sweep/) |
 
-For a source checkout, use a Node.js version supported by the locked Nuxt 4.7.1 development dependency (`^22.22.3 || ^24.15.0 || >=26.0.0`). We tested with Node.js 26.5.0. These versions apply to building this repository. A Vue application using the prebuilt package does not need Nuxt.
+Each page has a live example, its code, the API and the command that installs it.
+
+## Contributing
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open `/docs` or `/tr/docs` on the local server. A clean development checkout links to the build instructions. Run `npm run archive` and restart the development server to enable direct downloads.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands, the tests and how the site is published. The components follow [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) 4.0.7 for React, so a change to how one looks or behaves usually belongs there first.
 
-When building directly from a fresh checkout, run `npm run typecheck` after `npm ci` and before any build, archive or generation command. This prepares the Nuxt TypeScript configuration that Vite reads during the library build.
+## License
 
-| Command | Result |
-| --- | --- |
-| `npm run build:lib` | Tree-shakable ES modules, declarations and CSS in `lib/` |
-| `npm run archive` | Local npm tarball in `public/` |
-| `npm run docs` | Localized `llms.txt`, `llms-full.txt`, Markdown and source registry |
-| `npm run typecheck` | Type-check the Nuxt site, components and live Vue files |
-| `npm run generate` | Create and verify the static site at `.output/public` |
-| `npm run build` | Production Nuxt server with prerendered public routes |
-| `npm run preview` | Serve the latest Nuxt build |
+[MIT](LICENSE). The Vue version of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) by Bilal Abdullah Gürşen. All credits are in [ATTRIBUTION.md](ATTRIBUTION.md).
 
-### GitHub Pages
+<br>
 
-The [Pages workflow](.github/workflows/pages.yml) publishes the English and Turkish documentation on pushes to `main` and manual runs from `main`. To build locally with the same project path, run these commands from the repository root.
-
-```sh
-npm ci
-npm run typecheck
-NUXT_APP_BASE_URL=/vue-liquid-glass/ npm run generate
-```
-
-Serve `.output/public` at `/vue-liquid-glass/`. The local site includes an archive built from the checkout. Before deployment, the workflow replaces it with the npm release matching `package.json` and verifies its SHA-256. For each new release, update `RELEASE_SHA256` in the workflow to match the published tarball. The deployment stops if the version is unavailable or its checksum differs.
-
-### Source and verification
-
-**Source distribution.** Copy [the component folder](src/components/liquid-glass) and preserve its relative paths, [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Install `@ui-sdk/core@0.1.0-beta.13` and `@ui-sdk/vue@0.1.0-beta.13`, configure Tailwind CSS 4 to scan the copied folder and import from the copied index. The generated `/r/index.json` links to source bundles per component, including the files they import. For guidance see [the local skill](skills/liquid-glass/SKILL.md).
-
-**Verification.** The consumer tests install the local archive in temporary projects with their own dependencies. Run them after building the archive. Browser tests need Playwright browsers.
-
-```sh
-npx playwright install chromium webkit
-npm run archive
-npm run test:consumer:vue
-npm run test:consumer:nuxt
-npm run test:e2e
-```
-
-To check a production build, run `npm run build` followed by `NITRO_HOST=127.0.0.1 NITRO_PORT=3434 node .output/server/index.mjs`. In another terminal run the commands below. WebKit runs a mobile viewport smoke test, which does not cover physical iPhone hardware.
-
-```sh
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:3434 npm run test:e2e
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:3434 npm run test:webkit
-```
+<div align="center">
+<sub>Supported by <a href="https://negarholdings.com/"><b>Negar Holdings</b></a></sub>
+</div>

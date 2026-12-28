@@ -93,20 +93,24 @@ test('asynchronous actions lock, recover after errors and reset after success', 
   await expect(add).toHaveAttribute('data-state', 'idle')
 })
 
+// The slider role is a native range input inside the track, which carries the state and the glass.
+const slideTrack = (root: Locator) => root.locator('[data-glass-host][data-state]').filter({ has: root.page().getByRole('slider') })
+
 test('CSS-only slider allows keyboard confirmation with reduced motion', async ({ page }) => {
   await disableWebGL(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await visit(page, 'slide-to-confirm')
   const slider = demo(page, 'slide-to-confirm-compact').getByRole('slider', { name: 'Send' })
+  const track = page.locator('[data-glass-host]').filter({ has: page.getByRole('slider', { name: 'Send' }) })
   await slider.press('ArrowRight')
-  await expect(slider).toHaveAttribute('aria-valuenow', '10')
+  await expect(slider).toHaveValue('10')
   await slider.press('Home')
-  await expect(slider).toHaveAttribute('aria-valuenow', '0')
+  await expect(slider).toHaveValue('0')
   await slider.press('End')
   await expect(slider).toHaveAttribute('aria-valuetext', 'Sending')
   await expect(slider).toHaveAttribute('aria-valuetext', 'Sent')
-  await expect(slider).toHaveAttribute('aria-valuenow', '100')
-  await expect(slider).not.toHaveAttribute('data-glass-moving')
+  await expect(slider).toHaveValue('100')
+  await expect(track).not.toHaveAttribute('data-glass-moving')
 })
 
 test('dragging the thumb commits a slide and updates the live status', async ({ page }) => {
@@ -114,7 +118,7 @@ test('dragging the thumb commits a slide and updates the live status', async ({ 
   const alarm = demo(page, 'slide-to-confirm-mirror')
   await expect(alarm).toContainText(/\d{2}:\d{2}/)
   await expect(alarm.getByRole('button', { name: 'Snooze' })).toHaveCSS('height', '96px')
-  const slider = alarm.getByRole('slider')
+  const slider = slideTrack(alarm)
   await slider.scrollIntoViewIfNeeded()
   await expect(slider).toHaveCSS('width', '288px')
   const rect = await slider.boundingBox()
@@ -131,7 +135,7 @@ test('dragging the thumb commits a slide and updates the live status', async ({ 
   await expect(slider.getByRole('status')).toHaveText('Stopped')
   await expect(slider.locator('canvas')).toBeVisible()
   await expect(slider).toHaveAttribute('data-state', 'idle')
-  await expect(slider).toHaveAttribute('aria-valuenow', '0')
+  await expect(slider.getByRole('slider')).toHaveValue('0')
 })
 
 test('accordion controls move between cards and Escape returns focus', async ({ page }) => {
@@ -149,25 +153,6 @@ test('accordion controls move between cards and Escape returns focus', async ({ 
   await expect(tile).toHaveAttribute('aria-expanded', 'true')
   await tile.click()
   await expect(tile).toHaveAttribute('aria-expanded', 'false')
-})
-
-test('carousel controls select, navigate and play on both axes', async ({ page }) => {
-  await visit(page, 'carousel')
-  for (const name of ['carousel-basic', 'carousel-vertical']) {
-    const gallery = demo(page, name)
-    await gallery.scrollIntoViewIfNeeded()
-    const tabs = gallery.getByRole('tab')
-    await expect(tabs).toHaveCount(7)
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
-    if (name === 'carousel-vertical') await gallery.getByRole('button', { name: 'Next slide' }).click()
-    else await tabs.nth(2).click()
-    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
-    await tabs.nth(2).press('Home')
-    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
-    if (name === 'carousel-vertical') await expect(gallery.getByRole('button', { name: 'Previous slide' })).toBeDisabled()
-    await gallery.getByRole('button', { name: 'Start slide rotation' }).click()
-    await expect(gallery.getByRole('button', { name: 'Pause slide rotation' })).toBeVisible()
-  }
 })
 
 // The engine owns the canvas CSS box between frames. Reactive Vue renders must
@@ -190,7 +175,8 @@ test('dragging a tab keeps the lens visible through release and subsequent selec
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move((from.x + to.x) / 2, to.y, { steps: 5 })
-  const lens = range.locator('canvas')
+  // The first canvas is the glass of the track, the last one the lens.
+  const lens = range.locator('canvas').last()
   await expect(range).toHaveAttribute('data-glass-moving', '')
   await expect(lens).toBeVisible()
   await expect(week).toBeChecked()
@@ -225,23 +211,24 @@ test('tabs remain usable without WebGL and resize on narrow screens', async ({ p
 
 test('a short slide springs back without confirming, keyboard input can still finish it', async ({ page }) => {
   await visit(page, 'slide-to-confirm')
-  const slider = demo(page, 'slide-to-confirm-compact').getByRole('slider')
+  const slider = slideTrack(demo(page, 'slide-to-confirm-compact'))
+  const input = slider.getByRole('slider')
   await slider.scrollIntoViewIfNeeded()
   const thumb = await center(slider.locator('[data-glass-slide="thumb"]'))
   await page.mouse.move(thumb.x, thumb.y)
   await page.mouse.down()
   await page.mouse.move(thumb.x + 45, thumb.y, { steps: 5 })
-  await expect.poll(async () => Number(await slider.getAttribute('aria-valuenow'))).toBeGreaterThan(10)
+  await expect.poll(async () => Number(await input.inputValue())).toBeGreaterThan(10)
   await page.mouse.up()
-  await expect(slider).toHaveAttribute('aria-valuenow', '0')
+  await expect(input).toHaveValue('0')
   await expect(slider).toHaveAttribute('data-state', 'idle')
-  await slider.focus()
+  await input.focus()
   await page.keyboard.down('Space')
   await expect(slider).toHaveAttribute('data-state', 'pending')
   await page.keyboard.up('Space')
   await expect(slider).toHaveAttribute('data-state', 'success')
   await expect(slider.locator('canvas')).toBeVisible()
-  await expect(slider).toBeFocused()
+  await expect(input).toBeFocused()
 })
 
 test('custom sweep colors are reactive and its delayed fallback flips the page', async ({ page }) => {
@@ -326,7 +313,7 @@ test('touch dragging a tab updates only on release and preserves the live lens',
     await expect(first).toBeChecked()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect(last).toBeChecked()
-    await expect(range.locator('canvas')).toBeVisible()
+    await expect(range.locator('canvas').last()).toBeVisible()
     await expect(range).not.toHaveAttribute('data-glass-moving')
   } finally {
     await page.close()
@@ -337,7 +324,8 @@ test('touch slide cancels below the threshold, then confirms with a visible thum
   const page = await browser.newPage({ baseURL, hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
   try {
     await visit(page, 'slide-to-confirm')
-    const slider = demo(page, 'slide-to-confirm-mirror').getByRole('slider')
+    const slider = slideTrack(demo(page, 'slide-to-confirm-mirror'))
+    const input = slider.getByRole('slider')
     await slider.scrollIntoViewIfNeeded()
     const rect = (await slider.boundingBox())!
     const x = rect.x + rect.height / 2
@@ -348,9 +336,9 @@ test('touch slide cancels below the threshold, then confirms with a visible thum
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + value * travel, y }] })
     await touch('touchStart')
     await touch('touchMove', 0.25)
-    await expect.poll(async () => Number(await slider.getAttribute('aria-valuenow'))).toBeGreaterThan(10)
+    await expect.poll(async () => Number(await input.inputValue())).toBeGreaterThan(10)
     await touch('touchEnd')
-    await expect(slider).toHaveAttribute('aria-valuenow', '0')
+    await expect(input).toHaveValue('0')
     await expect(slider).toHaveAttribute('data-state', 'idle')
     await touch('touchStart')
     await touch('touchMove', 0.5)

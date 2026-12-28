@@ -1,10 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { SlidersHorizontal } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { SlidersHorizontalIcon } from '@hugeicons/core-free-icons'
 import {
-  GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuTrigger, GlassMenuCheckboxItem,
-  GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuGroup, GlassMenuLabel, GlassMenuSeparator, GlassMenuShortcut,
-} from 'nuxt-vue-liquid-glass'
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuItem,
+  GlassMenuTrigger,
+  GlassMenuCheckboxItem,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  GlassMenuGroup,
+  GlassMenuLabel,
+  GlassMenuSeparator,
+  GlassMenuShortcut,
+} from '@/components/liquid-glass/glass-menu'
 
 const sidebar = ref(true)
 const preview = ref(false)
@@ -28,7 +38,7 @@ function fade(i: number) {
       </span>
     </div>
     <GlassMenu>
-      <GlassMenuTrigger><SlidersHorizontal /> View</GlassMenuTrigger>
+      <GlassMenuTrigger><HugeiconsIcon :icon="SlidersHorizontalIcon" /> View</GlassMenuTrigger>
       <GlassMenuContent align="center" class="min-w-56">
         <GlassMenuGroup>
           <GlassMenuLabel>Show</GlassMenuLabel>

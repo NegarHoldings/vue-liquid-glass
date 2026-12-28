@@ -1,25 +1,17 @@
-// English and Turkish interface strings.
+// Interface strings.
 export const UI = {
   "en": {
     "nav": {
+      "github": "Vue and Nuxt · GitHub",
       "docs": "Docs",
       "components": "Components",
-      "ai": "For AI",
-      "github": "Vue and Nuxt · GitHub",
-      "upstream": "Original React project · GitHub",
       "stars": "stars",
       "skip": "Skip to content",
       "menu": "Menu",
       "close": "Close",
       "primary": "Primary",
       "whatsNew": "What's new",
-      "allComponents": "All components",
-      "llms": "Plain text for language models"
-    },
-    "lang": {
-      "label": "Language",
-      "en": "English",
-      "tr": "Türkçe"
+      "llms": "Plain text for language models", start: 'Get started', installation: 'Installation', hints: { introduction: 'What it is and how it works', installation: 'With the CLI, or by hand', layout: 'Rules for a screen of glass', ai: 'The docs as plain text' }
     },
     "theme": {
       "label": "Toggle theme",
@@ -48,7 +40,6 @@ export const UI = {
       "noDeps": "No dependencies",
       "copyPage": "Copy page",
       "copied": "Copied",
-      "markdown": "Markdown",
       "source": "Source",
       "prev": "Previous",
       "next": "Next",
@@ -62,192 +53,70 @@ export const UI = {
       "allChanges": "All changes",
       "badgeNew": "New",
       "badgeUpdated": "Updated",
-      "soon": "Soon",
       "backToTop": "Back to top",
-      "resources": "Resources"
+      "resources": "Resources",
+      "frameworks": "Framework",
+      "original": "The original"
     },
     "hero": {
-      "eyebrow": "Open source · MIT · Copy and paste",
-      "title": "Glass that bends the page.",
+      "title": "Liquid glass components for Vue",
       "lines": [
-        "Glass that bends",
-        "the page."
+        "What a Vue!"
       ],
       "release": "Glass components, one engine",
-      "subtitle": "Vue components drawn in WebGL2.",
+      "subtitle": "Liquid glass components with real refraction, made for Vue. Copy the source and make it yours.",
       "search": "Open-source glass buttons, cards, tabs and menus for Vue 3 and Nuxt.",
       "slide": "Slide to explore",
       "opening": "Opening"
     },
     "set": {
-      "title": "The components.",
-      "description": "Each one does a single thing the others don't. Nothing repeats, so picking one takes a second."
+      "title": "The glass museum.",
+      "aside": "Please touch.",
+      "label": "Every component",
+      "all": "Browse all"
     },
     "facts": {
       "title": "Built to stay out of your way",
-      "items": [
-        {
-          "fig": "Fig 0.1",
-          "stat": "UI SDK",
-          "title": "for behaviour",
-          "body": "Keyboard, focus, forms and ARIA come from UI SDK. The glass is plain TypeScript files in your repo."
-        },
-        {
-          "fig": "Fig 0.2",
-          "stat": "1",
-          "title": "WebGL2 context",
-          "body": "Buttons, tabs and cards share a renderer. It stops when nothing moves."
-        },
-        {
-          "fig": "Fig 0.3",
-          "stat": "CSS",
-          "title": "when it can't",
-          "body": "Without WebGL2, or with reduced motion, every component keeps a plain CSS look. Never a blank box."
-        }
-      ]
+      "keyboard": { "title": "It knows the keyboard.", "body": "Keyboard, focus, forms and ARIA come from UI SDK. You write none of it." },
+      "rest": { "title": "It rests when you do.", "body": "Everything shares one renderer. Flick the bead and see it stop." },
+      "css": { "title": "It is never a blank box.", "body": "Without WebGL2, every component keeps a plain CSS look." }
     },
     "install": {
-      "title": "Use it in your project",
-      "description": "Install with npm in Vue or Nuxt and import the stylesheet once.",
-      "ai": "For AI assistants, share llms.txt.",
-      "aiLink": "For AI agents"
+      "title": "Ready when you are.",
+      "done": "See you in there.",
+      "paste": "Now ask {agent}.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "prompt": "Add Liquid Glass from llms.txt",
+      "by": "Install with",
+      "needs": "Vue 3.5+ and Tailwind CSS v4",
+      "other": "Other ways to install",
+      "agents": "For AI agents"
     },
     "changelog": {
       "title": "Changelog",
-      "description": "Features and fixes in each release of the Vue and Nuxt package.",
-      "latest": "Latest"
+      "description": "Every version of Liquid Glass UI and the patch releases under it: what is new, what got better, what was fixed.",
+      "latest": "Latest",
+      "all": "All",
+      "filters": "Filter changes",
+      "clear": "Clear filters",
+      "component": "Component",
+      "everyComponent": "Any component",
+      "none": "No changes match these filters.",
+      "changes": "changes",
+      "of": "of",
+      "releases": { "one": "1 release", "many": "{n} releases" },
+      "patches": { "one": "1 patch release", "many": "{n} patch releases" },
+      "upTo": "up to",
+      "kinds": { "new": "New", "improved": "Improved", "fixed": "Fixed" }
     },
-    "portBy": "Vue & Nuxt port by",
-    "stack": "Vue 3 · WebGL2 · UI SDK",
+    "footer": {
+      "start": "Get started"
+    },
     "notFound": {
       "title": "Page not found",
       "body": "The page you are looking for does not exist.",
       "home": "Back to home"
-    }
-  },
-  "tr": {
-    "nav": {
-      "docs": "Doküman",
-      "components": "Bileşenler",
-      "ai": "Yapay zekâ",
-      "github": "Vue ve Nuxt · GitHub",
-      "upstream": "Orijinal React projesi · GitHub",
-      "stars": "yıldız",
-      "skip": "İçeriğe geç",
-      "menu": "Menü",
-      "close": "Kapat",
-      "primary": "Ana menü",
-      "whatsNew": "Yenilikler",
-      "allComponents": "Tüm bileşenler",
-      "llms": "Dil modelleri için düz metin"
-    },
-    "lang": {
-      "label": "Dil",
-      "en": "English",
-      "tr": "Türkçe"
-    },
-    "theme": {
-      "label": "Temayı değiştir",
-      "light": "Açık",
-      "dark": "Koyu"
-    },
-    "code": {
-      "copy": "Kopyala",
-      "copied": "Kopyalandı",
-      "preview": "Önizleme",
-      "code": "Kod",
-      "packageManager": "Paket yöneticisi",
-      "example": "Örnek"
-    },
-    "tempo": {
-      "label": "Hız",
-      "default": "Varsayılan",
-      "quick": "Hızlı",
-      "quickHint": "Emil Kowalski'nin süreleri: 250 ms'de açılır, 200 ms'de kapanır"
-    },
-    "docs": {
-      "pagination": "Önceki ve sonraki sayfa",
-      "onThisPage": "Bu sayfada",
-      "install": "Kurulum",
-      "manualLink": "Ya da dosyaları elle kopyala",
-      "noDeps": "Bağımlılık yok",
-      "copyPage": "Sayfayı kopyala",
-      "copied": "Kopyalandı",
-      "markdown": "Markdown",
-      "source": "Kaynak",
-      "prev": "Önceki",
-      "next": "Sonraki",
-      "prop": "Prop",
-      "type": "Tür",
-      "default": "Varsayılan",
-      "use": "Şunun için",
-      "avoid": "Şunun için değil",
-      "open": "Aç",
-      "whatsNewHere": "Son değişiklik",
-      "allChanges": "Tüm değişiklikler",
-      "badgeNew": "Yeni",
-      "badgeUpdated": "Güncellendi",
-      "soon": "Yakında",
-      "backToTop": "Başa dön",
-      "resources": "Kaynaklar"
-    },
-    "hero": {
-      "eyebrow": "Açık kaynak · MIT · Kopyala, yapıştır",
-      "title": "Sayfayı büken cam.",
-      "lines": [
-        "Sayfayı büken",
-        "cam."
-      ],
-      "release": "Cam bileşenler, tek motor",
-      "subtitle": "WebGL2 ile çizilen Vue bileşenleri.",
-      "search": "Vue 3 ve Nuxt için açık kaynaklı cam düğmeler, kartlar, sekmeler ve menüler.",
-      "slide": "Kaydır, keşfet",
-      "opening": "Açılıyor"
-    },
-    "set": {
-      "title": "Bileşenler.",
-      "description": "Her biri diğerlerinin yapmadığı tek bir şeyi yapar. Hiçbiri tekrar etmez; hangisini seçeceğin bir saniye sürer."
-    },
-    "facts": {
-      "title": "Yolundan çekilmek için tasarlandı",
-      "items": [
-        {
-          "fig": "Şekil 0.1",
-          "stat": "UI SDK",
-          "title": "davranış için",
-          "body": "Klavye, odak, formlar ve ARIA UI SDK'dan gelir. Cam, deponda duran düz TypeScript dosyalarıdır."
-        },
-        {
-          "fig": "Şekil 0.2",
-          "stat": "1",
-          "title": "WebGL2 bağlamı",
-          "body": "Düğmeler, sekmeler ve kartlar aynı çiziciyi kullanır. Hareket durduğunda çizici de durur."
-        },
-        {
-          "fig": "Şekil 0.3",
-          "stat": "CSS",
-          "title": "olmadığında",
-          "body": "WebGL2 yoksa ya da hareketi azalt açıksa her bileşen sade bir CSS görünümünde kalır. Asla boş bir kutu değil."
-        }
-      ]
-    },
-    "install": {
-      "title": "Projende kullan",
-      "description": "Paketi Vue veya Nuxt uygulamana npm ile kur ve stil dosyasını bir kez içe aktar.",
-      "ai": "Bir yapay zekâ aracıyla çalışıyorsan llms.txt dosyasını paylaş.",
-      "aiLink": "Yapay zekâ ajanları için"
-    },
-    "changelog": {
-      "title": "Sürüm notları",
-      "description": "Vue ve Nuxt paketinin her sürümündeki yenilikler ve düzeltmeler.",
-      "latest": "Güncel sürüm"
-    },
-    "portBy": "Vue ve Nuxt’a uyarlayan",
-    "stack": "Vue 3 · WebGL2 · UI SDK",
-    "notFound": {
-      "title": "Sayfa bulunamadı",
-      "body": "Aradığın sayfa yok.",
-      "home": "Ana sayfaya dön"
     }
   }
 } as const

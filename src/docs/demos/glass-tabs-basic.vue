@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { GlassTabs, GlassCounter } from 'nuxt-vue-liquid-glass'
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
+import { GlassCounter } from '@/components/liquid-glass/glass-counter'
 
 const distance: Record<string, number> = { day: 8.4, week: 52.1, month: 214, year: 2480 }
 const range = ref('week')

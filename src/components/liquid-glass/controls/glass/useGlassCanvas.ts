@@ -1,7 +1,12 @@
 import { ref, watchPostEffect } from 'vue'
-import type { GlassViewHandle, GlassViewSpec, GlassViewStats } from './runtime'
+import type { GlassViewHandle, GlassViewSpec } from './runtime'
 
-/** Keep the animation outside Vue's render cycle. Only changes to the spec wake a resting view. */
+/**
+ * Keep the animation outside Vue's render cycle. Only changes to the spec wake a resting view.
+ *
+ * `ready`: the glass draws. Until then, without WebGL2, and while its context is lost, the control
+ * hides its canvas and shows a plain CSS look in its place.
+ */
 export function useGlassCanvas(spec: () => GlassViewSpec) {
   const canvasRef = ref<HTMLCanvasElement | null>(null)
   const ready = ref(false)
@@ -11,24 +16,30 @@ export function useGlassCanvas(spec: () => GlassViewSpec) {
     const canvas = canvasRef.value
     if (!canvas) return
     let disposed = false
+    let gone = false
     cleanup(() => {
       disposed = true
       handle?.dispose()
       handle = undefined
       ready.value = false
     })
-    // Fall back to the CSS control if WebGL2 or the runtime chunk is unavailable.
+    // The renderer loads lazily: it is the control's own chunk, fetched when one is on the page.
     import('./runtime').then(async ({ getGlassRuntime }) => {
-      const runtime = await getGlassRuntime()
+      const runtime = await getGlassRuntime(spec())
       if (disposed) return
-      const view = await runtime.createView(canvas, spec)
+      const view = await runtime.createView(canvas, spec, next => {
+        gone = next
+        if (!disposed) ready.value = !gone
+      })
       if (disposed) return view.dispose()
       handle = view
-      ready.value = true
-    }).catch(() => { if (!disposed) ready.value = false })
+      ready.value = !gone
+    }).catch(error => {
+      console.warn('Liquid glass renderer unavailable', error)
+      if (!disposed) ready.value = false
+    })
   })
   const invalidate = () => handle?.invalidate()
   watchPostEffect(() => { spec(); invalidate() })
-  const stats = (): GlassViewStats => handle?.stats() ?? { renders: 0, ms: 0 }
-  return { canvasRef, ready, invalidate, stats }
+  return { canvasRef, ready, invalidate }
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, nextTick, ref } from 'vue'
-import { ArrowUp } from '@lucide/vue'
-import { GlassActionButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArrowUp02Icon } from '@hugeicons/core-free-icons'
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button'
 
 const GREEN = ['#009646', '#35ba00', '#8ceb5a', '#c4ff78']
 const COLS = 13
@@ -46,7 +47,7 @@ function reset() {
       pending-label="Paying"
       success-label="Paid"
       :on-action="pay"
-      :icon="h(ArrowUp)"
+      :icon="h(HugeiconsIcon, { icon: ArrowUp02Icon })"
       :sweep="{ from: 'center', colors: GREEN, change: markPaid }"
     >
       Pay now

@@ -1,31 +1,66 @@
 <script setup lang="ts">
-import Download from './Download.vue'
-import { ArrowRight } from '@lucide/vue'
+import HeroLight from './HeroLight.vue'
 import { GlassSlideToConfirm } from '../components/liquid-glass/glass-slide-to-confirm'
 import { SWEEP, pullPage, sweepFrom, sweepPage } from '../components/liquid-glass/glass-sweep'
-import { catalog } from '../docs/content'
-import { usage, install, isPreview, previewInstall } from '../docs/guides'
-import CodeBlock from './CodeBlock.vue'
 import { LANDING_TURN } from './landing-turn'
 import { ENTERED_KEY } from './i18n'
+import { playReveal, wakeSound } from './sound'
+import Install from './Install.vue'
+import Museum from './Museum.vue'
+import OutOfWay from './out-of-way/OutOfWay.vue'
+import SupportedBy from './SupportedBy.vue'
 import { useSite } from './useSite'
 
-const { ui, locale, doc, link } = useSite()
+const { ui, doc, link } = useSite()
 const slide = ref<HTMLElement>()
+const title = ref<HTMLElement>()
 const router = useRouter()
-const slider = () => slide.value?.querySelector('[role=slider]')
+const slider = () => slide.value?.querySelector('[data-glass-host][data-glass-value]')
+/** The box right around the slide that `pullPage` reads: see below. */
+const pull = ref<HTMLElement>()
+/** The headline's extra letters are not in the page the server sends: it reads "What a Vue!". */
+const letters = ref(0)
 let stop: (() => void) | undefined
 let timer: number
 onMounted(() => {
   const pill = slider()
-  if (pill) stop = pullPage(pill, LANDING_TURN.from)
+  letters.value = 4
+  if (pill && pull.value) {
+    const box = pull.value
+    // The page leans in over the last tenth of the pull. A lean is a picture of the page, taken as it
+    // begins, and before that the headline is still being drawn out and would be caught halfway.
+    const unpull = pullPage(box, LANDING_TURN.from)
+    // From a tenth of the way on, so the slide's own idle nudge leaves the headline alone.
+    const pulled = new MutationObserver(() => {
+      const value = Number(pill.getAttribute('data-glass-value'))
+      const way = (value - 10) / 80
+      box.dataset.glassValue = String(Math.max(0, value - 90) * 10)
+      title.value?.style.setProperty('--pull', String(Math.min(1, Math.max(0, way))))
+    })
+    pulled.observe(pill, { attributes: true, attributeFilter: ['data-glass-value'] })
+    stop = () => { unpull?.(); pulled.disconnect() }
+  }
   timer = window.setTimeout(() => {
     document.documentElement.dataset.entered = ''
     try { sessionStorage.setItem(ENTERED_KEY, '1') } catch {}
   }, 2800)
 })
 onBeforeUnmount(() => { stop?.(); clearTimeout(timer) })
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+/**
+ * Waits until the page leans in. A flick or a key ends the slide before its thumb has arrived, and
+ * nothing holds it any more by the time it does: the box is held for it until the lean is there.
+ */
+async function leaned(pill: Element) {
+  const hold = (type: string) => pull.value?.dispatchEvent(new Event(type))
+  hold('pointerdown')
+  for (let n = 0; n < 40 && Number(pill.getAttribute('data-glass-value')) <= 90; n++) await frame()
+  await frame()
+  await frame()
+  hold('pointerup')
+}
 async function openDocs() {
+  wakeSound()
   const target = link('/docs')
   const loaded = preloadRouteComponents(target).catch(() => {})
   const change = async () => {
@@ -34,8 +69,13 @@ async function openDocs() {
   }
   const pill = slider()
   if (pill) {
+    await leaned(pill)
     const work = Promise.all([loaded, new Promise<void>(resolve => window.setTimeout(resolve, SWEEP.gather))])
-    if (sweepPage({ ...sweepFrom(pill, LANDING_TURN.from), ...LANDING_TURN, under: null, work, change })) return work
+    let letGo: (() => void) | undefined
+    if (sweepPage({ ...sweepFrom(pill, LANDING_TURN.from), ...LANDING_TURN, under: null, work, change: () => { letGo?.(); return change() } })) {
+      letGo = playReveal('open', 2)
+      return work
+    }
   }
   await loaded
   window.setTimeout(change, 520)
@@ -44,58 +84,33 @@ async function openDocs() {
 
 <template>
   <main id="main" class="-mt-16">
-    <section class="relative overflow-hidden">
-      <div class="frame flex min-h-[max(560px,100svh)] bg-background flex-col items-center justify-center px-4 pt-28 pb-20 text-center sm:px-5 sm:pt-32 sm:pb-24">
-        <h1 class="font-display text-[46px] leading-none tracking-[-0.015em] text-balance sm:text-[clamp(46px,7.2vw,104px)] sm:whitespace-nowrap">
-          <span class="enter -m-6 block p-6 [--d:0.4s]">{{ ui.hero.title }}</span>
+    <section data-hero class="relative overflow-hidden bg-background">
+      <HeroLight />
+      <div class="relative mx-auto flex min-h-[max(640px,100svh)] max-w-[1320px] flex-col items-center justify-center px-8 pt-24 pb-52 text-center sm:px-10 sm:pb-60">
+        <SupportedBy class="enter mb-6 text-muted-foreground [--d:0s] [--rise:12px]" />
+        <!-- Pulling the slide pulls the a: "What" becomes "Whaaaaat", and comes back when it is let go. -->
+        <h1 ref="title" class="font-display text-[clamp(44px,14.5vw,84px)] leading-none whitespace-nowrap max-sm:[scale:calc(1-0.24*var(--pull,0))] sm:text-[clamp(84px,11vw,160px)]">
+          <span class="enter -m-6 block p-6 [--d:0s]">Wha<i v-for="n in letters" :key="n" aria-hidden="true" class="pulled" :style="{ '--n': n - 1 }">a</i>t <span class="ml-[0.08em]">a</span> <span class="ml-[0.08em]">Vue!</span></span>
         </h1>
-        <p class="enter mt-6 max-w-[40ch] text-lead leading-relaxed text-balance text-muted-foreground [--d:0.6s] [--rise:12px] sm:text-[19px]">{{ ui.hero.subtitle }}</p>
-        <div ref="slide" class="enter mt-12 flex w-full justify-center [--d:0.75s] [--rise:12px]">
+        <p class="enter mt-6 max-w-[40ch] sm:max-w-none text-lead leading-relaxed text-balance text-muted-foreground [--d:0.12s] [--rise:12px] sm:text-[19px]">{{ ui.hero.subtitle }}</p>
+        <div ref="slide" @pointerup="wakeSound" class="enter mt-10 flex w-full justify-center [--d:0.2s] [--rise:12px]">
           <div data-sweep-keep class="-mx-20 -mt-12 -mb-28 box-content w-full max-w-sm rounded-[80px] px-20 pt-12 pb-28">
-            <GlassSlideToConfirm size="xl" :fill="false" :pending-label="ui.hero.opening" :success-label="ui.hero.opening" :on-confirm="openDocs">{{ ui.hero.slide }}</GlassSlideToConfirm>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="border-t border-rail">
-      <div class="frame divided px-6 pt-24 pb-32 sm:pt-28 md:pb-40">
-        <p class="mx-auto max-w-[30ch] text-center font-display text-[26px] leading-[1.18] tracking-[-0.01em] text-balance sm:text-[36px]">
-          {{ ui.set.title }} <span class="text-muted-foreground">{{ ui.set.description }}</span>
-        </p>
-        <nav class="mx-auto mt-10 flex max-w-[52rem] flex-wrap justify-center gap-x-5 gap-y-2 text-body">
-          <NuxtLink v-for="item in catalog" :key="item.slug" :to="doc(item.slug)" class="link">{{ item.title[locale] }}</NuxtLink>
-          <NuxtLink :to="link('/docs')" class="inline-flex items-center gap-1">{{ ui.nav.allComponents }} <ArrowRight :size="16" /></NuxtLink>
-        </nav>
-      </div>
-    </section>
-    <section class="border-t border-rail">
-      <div class="frame divided px-6 py-28 text-center sm:px-10 md:py-40">
-        <h2 class="page-title mx-auto max-w-[20ch]">{{ ui.facts.title }}</h2>
-        <div class="mt-16 grid gap-14 md:mt-24 md:grid-cols-3 md:gap-8">
-          <div v-for="fact in ui.facts.items" :key="fact.fig">
-            <p class="font-mono text-caption text-muted-foreground">{{ fact.fig }}</p>
-            <p class="mt-6 text-[64px] leading-none font-semibold tracking-[-0.05em] sm:text-[80px]">{{ fact.stat }}</p>
-            <p class="mt-4 text-lead font-medium">{{ fact.title }}</p>
-            <p class="mx-auto mt-3 max-w-[32ch] text-body text-pretty text-muted-foreground">{{ fact.body }}</p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section id="start" class="border-t border-rail">
-      <div class="frame divided p-3">
-        <div class="rounded-[28px] bg-linear-to-b from-background to-muted px-5 pt-24 pb-16 md:px-12">
-          <h2 class="page-title text-center">{{ ui.install.title }}</h2>
-          <p class="mx-auto mt-4 max-w-[46ch] text-center text-lead text-pretty text-muted-foreground">{{ isPreview ? previewInstall[locale] : ui.install.description }}</p>
-          <div class="mx-auto mt-14 grid max-w-[1040px] gap-5 md:grid-cols-[5fr_6fr] md:items-start">
-            <div class="min-w-0">
-              <CodeBlock :code="install" title="Terminal" />
-              <div class="mt-4"><Download /></div>
-              <p class="mt-4 text-body-sm text-muted-foreground">{{ ui.install.ai }} <NuxtLink :to="doc('ai')" class="text-foreground underline">{{ ui.install.aiLink }}</NuxtLink></p>
+            <div ref="pull" data-glass-value="0">
+              <GlassSlideToConfirm size="xl" :fill="false" :pending-label="ui.hero.opening" :success-label="ui.hero.opening" :on-confirm="openDocs">{{ ui.hero.slide }}</GlassSlideToConfirm>
             </div>
-            <CodeBlock :code="usage" title="Toolbar.vue" />
           </div>
         </div>
       </div>
+    </section>
+    <section class="border-t border-rail">
+      <Museum />
+    </section>
+    <!-- In front of the next section, whose rings reach up behind it. -->
+    <section class="relative z-1 border-t border-rail">
+      <OutOfWay />
+    </section>
+    <section id="start">
+      <Install />
     </section>
   </main>
 </template>

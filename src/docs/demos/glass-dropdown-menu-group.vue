@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { ArrowLeft, Archive, Flag, Clock, Ellipsis, MailOpen, Tag, BellOff, Trash2 } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArchiveIcon, ArrowLeft02Icon, BellOffIcon, Clock01Icon, Delete02Icon, EllipsisIcon, Flag02Icon, MailOpenIcon, Tag01Icon } from '@hugeicons/core-free-icons'
+import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
 import {
-  GlassButtonGroup, GlassButtonGroupItem, GlassDropdownMenu, GlassDropdownMenuTrigger,
-  GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator,
-} from 'nuxt-vue-liquid-glass'
+  GlassDropdownMenu,
+  GlassDropdownMenuTrigger,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+} from '@/components/liquid-glass/glass-dropdown-menu'
 
 // The grid makes the refraction visible against a plain background.
 const rows = 7
@@ -23,34 +28,34 @@ function fade(i: number) {
       </span>
     </div>
     <GlassButtonGroup aria-label="Message">
-      <GlassButtonGroup class="bg-neutral-900 text-white">
-        <GlassButtonGroupItem aria-label="Back" class="px-0"><ArrowLeft /></GlassButtonGroupItem>
+      <GlassButtonGroup>
+        <GlassButtonGroupItem aria-label="Back" class="px-0"><HugeiconsIcon :icon="ArrowLeft02Icon" /></GlassButtonGroupItem>
       </GlassButtonGroup>
       <GlassButtonGroup>
         <GlassButtonGroupItem class="@max-[440px]:px-0">
-          <Archive /><span class="@max-[440px]:sr-only">Archive</span>
+          <HugeiconsIcon :icon="ArchiveIcon" /><span class="@max-[440px]:sr-only">Archive</span>
         </GlassButtonGroupItem>
         <GlassButtonGroupItem class="@max-[440px]:px-0">
-          <Flag /><span class="@max-[440px]:sr-only">Report</span>
+          <HugeiconsIcon :icon="Flag02Icon" /><span class="@max-[440px]:sr-only">Report</span>
         </GlassButtonGroupItem>
       </GlassButtonGroup>
-      <GlassButtonGroup material="clear">
+      <GlassButtonGroup>
         <GlassButtonGroupItem class="@max-[440px]:px-0">
-          <Clock /><span class="@max-[440px]:sr-only">Snooze</span>
+          <HugeiconsIcon :icon="Clock01Icon" /><span class="@max-[440px]:sr-only">Snooze</span>
         </GlassButtonGroupItem>
       </GlassButtonGroup>
       <GlassDropdownMenu over="center">
         <GlassButtonGroup>
           <GlassDropdownMenuTrigger as-child>
-            <GlassButtonGroupItem aria-label="More" class="px-0"><Ellipsis /></GlassButtonGroupItem>
+            <GlassButtonGroupItem aria-label="More" class="px-0"><HugeiconsIcon :icon="EllipsisIcon" /></GlassButtonGroupItem>
           </GlassDropdownMenuTrigger>
         </GlassButtonGroup>
         <GlassDropdownMenuContent>
-          <GlassDropdownMenuItem><MailOpen /> Mark as read</GlassDropdownMenuItem>
-          <GlassDropdownMenuItem><Tag /> Add label</GlassDropdownMenuItem>
-          <GlassDropdownMenuItem><BellOff /> Mute thread</GlassDropdownMenuItem>
+          <GlassDropdownMenuItem><HugeiconsIcon :icon="MailOpenIcon" /> Mark as read</GlassDropdownMenuItem>
+          <GlassDropdownMenuItem><HugeiconsIcon :icon="Tag01Icon" /> Add label</GlassDropdownMenuItem>
+          <GlassDropdownMenuItem><HugeiconsIcon :icon="BellOffIcon" /> Mute thread</GlassDropdownMenuItem>
           <GlassDropdownMenuSeparator />
-          <GlassDropdownMenuItem destructive><Trash2 /> Delete</GlassDropdownMenuItem>
+          <GlassDropdownMenuItem destructive><HugeiconsIcon :icon="Delete02Icon" /> Delete</GlassDropdownMenuItem>
         </GlassDropdownMenuContent>
       </GlassDropdownMenu>
     </GlassButtonGroup>

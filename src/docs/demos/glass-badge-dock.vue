@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { House, Search, Library, ShoppingBag } from '@lucide/vue'
-import { GlassBadge } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Home01Icon, LibraryIcon, Search01Icon, ShoppingBag01Icon } from '@hugeicons/core-free-icons'
+import { GlassBadge } from '@/components/liquid-glass/glass-badge'
 
 const items = [
-  { label: 'Home', icon: House, active: true },
-  { label: 'Search', icon: Search },
-  { label: 'Library', icon: Library },
-  { label: 'Store', icon: ShoppingBag, badge: 'New' },
+  { label: 'Home', icon: Home01Icon, active: true },
+  { label: 'Search', icon: Search01Icon },
+  { label: 'Library', icon: LibraryIcon },
+  { label: 'Store', icon: ShoppingBag01Icon, badge: 'New' },
 ]
 </script>
 
@@ -19,7 +20,7 @@ const items = [
       :aria-label="item.label"
       :class="`relative flex size-14 items-center justify-center rounded-full ${item.active ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`"
     >
-      <component :is="item.icon" class="size-6" />
+      <HugeiconsIcon :icon="item.icon" class="size-6" />
       <GlassBadge v-if="item.badge" class="absolute -top-3 left-8 bg-orange-500" dot-color="#fff7ed">
         {{ item.badge }}
       </GlassBadge>

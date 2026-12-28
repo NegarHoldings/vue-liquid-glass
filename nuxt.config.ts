@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs'
 import { name, version } from './package.json'
 import tailwindcss from '@tailwindcss/vite'
 import { pages } from './src/docs/content'
+import { showAll } from './src/docs/page-blocks'
 import { headScript } from './src/site/head-script'
-import { docsPath, iconURL, LOCALES, localizedPath, siteBase, siteURL } from './src/site/i18n'
+import { docsPath, iconURL, siteBase, siteURL } from './src/site/i18n'
 
 const baseURL = siteBase(process.env.NUXT_APP_BASE_URL)
 const archive = name + "-" + version + ".tgz"
@@ -18,7 +19,7 @@ export default defineNuxtConfig({
   alias: { "nuxt-vue-liquid-glass": fileURLToPath(new URL("./src/components/liquid-glass/index.ts", import.meta.url)) },
   runtimeConfig: { public: { archive: existsSync("public/" + archive) ? siteURL(baseURL, archive) : "" } },
   devtools: { enabled: false },
-  css: ['@fontsource-variable/geist', '@fontsource-variable/geist-mono', '@fontsource/cal-sans', '~/styles.css'],
+  css: ['@fontsource-variable/geist-mono', '~/styles.css'],
   app: {
     baseURL,
     head: {
@@ -33,10 +34,11 @@ export default defineNuxtConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    define: { __DOCS_ALL__: JSON.stringify(showAll) },
   },
   nitro: {
     prerender: {
-      routes: LOCALES.flatMap(locale => paths.map(path => localizedPath(path, locale))),
+      routes: paths,
       // Every route is listed above. Crawling prefixed links would also render static registry files as pages.
       crawlLinks: false,
       failOnError: true,

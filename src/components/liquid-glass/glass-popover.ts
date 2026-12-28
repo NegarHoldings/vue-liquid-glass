@@ -4,7 +4,7 @@ import { defineComponent, h, mergeProps } from 'vue'
 import { overlayContent, overlayRoot, overlayTrigger, type OverlayOptions, type OverlayTriggerOptions } from './glass-overlay'
 import { styledPart, type PartProps } from './glass-parts'
 
-export type GlassPopoverProps = PartProps<typeof Popover> & Pick<OverlayOptions, 'from' | 'tempo'>
+export type GlassPopoverProps = PartProps<typeof Popover> & Pick<OverlayOptions, 'from' | 'tempo' | 'surface'>
 export type GlassPopoverTriggerProps = PartProps<typeof PopoverTrigger> & OverlayTriggerOptions
 export type GlassPopoverContentProps = PartProps<typeof PopoverContent> & { over?: 'center' | 'edge' }
 export type GlassPopoverCloseProps = PartProps<typeof PopoverClose> & { variant?: 'quiet' | 'solid' }
@@ -21,7 +21,7 @@ export const GlassPopoverClose = defineComponent((options: GlassPopoverCloseProp
     : 'bg-current/10 hover:bg-current/15'
   return h(PopoverClose, mergeProps({
     'data-glass-pick': '',
-    class: ['inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap outline-none transition-[background-color,scale] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 [&_svg]:size-4 [&_svg]:shrink-0', look, className],
+    class: ['inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap outline-none transition-[background-color,scale] duration-150 select-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 [&_svg]:size-4 [&_svg]:shrink-0', look, className],
   }, rest), slots)
 }, { name: 'GlassPopoverClose', inheritAttrs: false, props: ['variant'] })
 

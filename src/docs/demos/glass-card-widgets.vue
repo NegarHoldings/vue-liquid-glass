@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Flame, Headphones, Smartphone, Watch } from '@lucide/vue'
-import { GlassCard } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { FlameIcon, HeadphonesIcon, SmartWatch01Icon, SmartphoneIcon } from '@hugeicons/core-free-icons'
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 
 const wallpaper = 'linear-gradient(155deg, #0a84ff 0 24%, #5e5ce6 24% 46%, #bf5af2 46% 66%, #ff375f 66% 84%, #ff9f0a 84%)'
 const move = { done: 420, goal: 600 }
 const devices = [
-  { name: 'Phone', level: 82, icon: Smartphone },
-  { name: 'Earbuds', level: 64, icon: Headphones },
-  { name: 'Watch', level: 18, icon: Watch },
+  { name: 'Phone', level: 82, icon: SmartphoneIcon },
+  { name: 'Earbuds', level: 64, icon: HeadphonesIcon },
+  { name: 'Watch', level: 18, icon: SmartWatch01Icon },
 ]
 const track = { title: 'Slow Liquid', artist: 'Glasswork', played: 0.38, elapsed: '1:12', left: '-2:04' }
 const progress = move.done / move.goal
@@ -34,7 +35,7 @@ const ring = {
       <GlassCard class="flex aspect-square flex-col justify-between p-3 sm:p-4">
         <span class="relative w-12 sm:w-[72px]">
           <span role="img" :aria-label="Math.round(progress * 100) + '%'" class="block aspect-square rounded-full" :style="ring" />
-          <Flame class="absolute inset-0 m-auto size-4 fill-current text-[#ff375f] sm:size-5" />
+          <HugeiconsIcon :icon="FlameIcon" class="absolute inset-0 m-auto size-4 fill-current text-[#ff375f] sm:size-5" />
         </span>
         <div>
           <p class="text-[20px] leading-none font-semibold tracking-[-0.03em] tabular-nums sm:text-[26px]">
@@ -50,7 +51,7 @@ const ring = {
       <GlassCard class="flex aspect-square flex-col justify-between p-3 sm:p-4">
         <div v-for="{ name, level, icon } in devices" :key="name">
           <p class="flex items-center gap-1 text-[11px] leading-none font-semibold sm:gap-1.5 sm:text-[12px]">
-            <component :is="icon" class="size-3.5 shrink-0" />
+            <HugeiconsIcon :icon="icon" class="size-3.5 shrink-0" />
             <span class="flex-1">{{ name }}</span>
             <span class="tabular-nums opacity-60">{{ level }}%</span>
           </p>

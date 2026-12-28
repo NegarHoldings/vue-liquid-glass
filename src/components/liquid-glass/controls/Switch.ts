@@ -1,9 +1,11 @@
 import { Switch as SwitchControl } from '@ui-sdk/vue/switch'
-import { defineComponent, h, useId, type PropType } from 'vue'
+import { defineComponent, h, useId, watch, type PropType } from 'vue'
 
 import { drawTrack, scaleOptics } from './glass/draw'
 import { PRESS, pressedLens, saturate, sliderOptics, stepSpring, type Spring } from './glass/physics'
+import { glassTokens } from './glass/tokens'
 import { useGlassCanvas } from './glass/useGlassCanvas'
+import { useRtl } from '../glass-direction'
 import { focusRing, toggleProps, toggleLabel, useSyncedState, type Theme } from './shared'
 
 export type SwitchProps = {
@@ -92,9 +94,9 @@ export const Switch = defineComponent({
           const b = stepSpring(s.press, s.pressed || travelling ? 1 : 0, PRESS.omega, PRESS.zeta, dt)
           return a || b
         },
-        draw(bg, _fg, tokens) {
+        draw(bg, _fg, tokens, _theme, paint = (painter, values) => void painter(bg, values)) {
           const s = sim
-          drawTrack(bg, {
+          paint(drawTrack, {
             x: MARGIN.x * unit,
             y: (MARGIN.top + TRACK.h / 2) * unit,
             length: w,
@@ -109,7 +111,8 @@ export const Switch = defineComponent({
           const lens = pressedLens(s.press.x, KNOB, { w: KNOB.w * lensScale, h: KNOB.h * lensScale }, 1, o)
           return {
             ...lens,
-            x: MARGIN.x + PAD + KNOB.w / 2 + s.pos.x * travel,
+            // On is where the line ends: the right, or the left on a page that reads right to left.
+            x: MARGIN.x + PAD + KNOB.w / 2 + (rtl.value ? 1 - s.pos.x : s.pos.x) * travel,
             y: MARGIN.top + TRACK.h / 2,
             stretchX: 1,
             stretchY: 1,
@@ -122,20 +125,27 @@ export const Switch = defineComponent({
       }
     })
 
-    const localX = (e: PointerEvent) => e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left
+    const rtl = useRtl(canvasRef)
+    // The painter reads it, not the spec: a direction that changes has the glass drawn again.
+    watch(rtl, () => invalidate())
+    /** How far along the track, from the side it starts at. */
+    const along = (e: PointerEvent) => {
+      const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      return rtl.value ? box.right - e.clientX : e.clientX - box.left
+    }
     const onPointerDown = (e: PointerEvent) => {
       if (props.disabled || e.button !== 0 || drag) return
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
       sim.pressed = true
       invalidate()
-      drag = { id: e.pointerId, startX: localX(e), startPos: on.value ? 1 : 0, moved: false, trail: [{ x: localX(e), t: e.timeStamp }] }
+      drag = { id: e.pointerId, startX: along(e), startPos: on.value ? 1 : 0, moved: false, trail: [{ x: along(e), t: e.timeStamp }] }
     }
     const onPointerMove = (e: PointerEvent) => {
       const d = drag
       if (!d || e.pointerId !== d.id) return
-      d.trail.push({ x: localX(e), t: e.timeStamp })
+      d.trail.push({ x: along(e), t: e.timeStamp })
       while (d.trail.length > 2 && e.timeStamp - d.trail[0].t > FLICK.window) d.trail.shift()
-      const dx = localX(e) - d.startX
+      const dx = along(e) - d.startX
       if (!d.moved && Math.abs(dx) < 3) return
       d.moved = true
       sim.dragPos = saturate(d.startPos + dx / (travel * scale()))
@@ -149,14 +159,14 @@ export const Switch = defineComponent({
       s.pressed = false
       invalidate()
       if (!d) return
-      // Taken by the browser (a scroll, a system gesture): nothing is toggled.
-      if (e.type === 'pointercancel') {
+      // A disabled switch or a gesture taken by the browser must not toggle.
+      if (props.disabled || e.type === 'pointercancel') {
         s.dragPos = null
         return
       }
       const first = d.trail[0]
       const span = e.timeStamp - first.t
-      const speed = span > 0 && span <= FLICK.window * 2 ? (localX(e) - first.x) / span : 0
+      const speed = span > 0 && span <= FLICK.window * 2 ? (along(e) - first.x) / span : 0
       const next = !d.moved ? !on.value : Math.abs(speed) >= FLICK.speed ? speed > 0 : (s.dragPos ?? 0) > 0.5
       s.dragPos = null
       pointerToggled = true
@@ -178,14 +188,21 @@ export const Switch = defineComponent({
         onPointercancel: onPointerUp,
         onKeydown: () => { pointerToggled = false },
         class: ['relative shrink-0 cursor-pointer touch-none rounded-full disabled:cursor-not-allowed disabled:opacity-40', focusRing],
-        style: { width: width + 'px', height: height + 'px', background: ready.value ? undefined : on.value ? props.color ?? '#3291FF' : '#aaa' },
+        style: { width: width + 'px', height: height + 'px' },
       }, () => [
-        !ready.value && h('span', { class: 'absolute inset-y-[7.5%] w-[59%] rounded-full bg-white shadow-sm', style: { left: on.value ? '37%' : '4%' } }),
+        !ready.value && h('span', { 'aria-hidden': true, class: 'pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-[#c6c5c9] dark:bg-[#34353b]' }, [
+          h('span', { class: 'absolute inset-0 motion-safe:transition-opacity motion-safe:duration-200', style: { background: props.color ?? glassTokens.light.accent, opacity: on.value ? 1 : 0 } }),
+          h('span', {
+            class: 'absolute rounded-full border border-black/10 bg-white motion-safe:transition-transform motion-safe:duration-200 [transform:translateX(var(--glass-travel))] rtl:[transform:translateX(calc(-1*var(--glass-travel)))]',
+            style: { insetInlineStart: PAD * unit + 'px', top: PAD * unit + 'px', width: KNOB.w * unit + 'px', height: KNOB.h * unit + 'px', '--glass-travel': (on.value ? travel * unit : 0) + 'px' },
+          }),
+        ]),
         h('canvas', {
           ref: canvasRef, 'aria-hidden': true, class: 'pointer-events-none absolute',
           style: {
             left: -MARGIN.x * unit + 'px', top: -MARGIN.top * unit + 'px',
             width: (TRACK.w + MARGIN.x * 2) * unit + 'px', height: (TRACK.h + MARGIN.top + MARGIN.bottom) * unit + 'px',
+            visibility: ready.value ? undefined : 'hidden',
           },
         }),
       ])

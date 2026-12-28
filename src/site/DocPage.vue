@@ -1,117 +1,126 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, FileText } from '@lucide/vue'
-import { catalog, pages, type ComponentPage, type Page } from '../docs/content'
-import { sections, install, isPreview, previewInstall } from '../docs/guides'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CheckIcon, FileTextIcon, MinusIcon } from '@hugeicons/core-free-icons'
+import { catalog, pages, type Page } from '../docs/content'
+import { NO_DEPENDENCIES, sections } from '../docs/guides'
+import { anchor, blocksOf } from '../docs/page-blocks'
+import { GITHUB_MARK, REPO_URL } from './i18n'
 import { useSite } from './useSite'
-import Preview from './Preview.vue'
-import CopyButton from './CopyButton.vue'
-import Download from './Download.vue'
+import CardPlayground from './CardPlayground.vue'
 import CodeBlock from './CodeBlock.vue'
-import InlineText from './InlineText.vue'
-
+import InstallCommand from './InstallCommand.vue'
+import ComponentNews from './ComponentNews.vue'
+import CopyButton from './CopyButton.vue'
 import DocsSidebar from './DocsSidebar.vue'
+import Download from './Download.vue'
+import InlineText from './InlineText.vue'
+import PageBadge from './PageBadge.vue'
+import Preview from './Preview.vue'
 import TableOfContents from './TableOfContents.vue'
 
 const { archive } = useRuntimeConfig().public
 const props = defineProps<{ page: Page }>()
 const { ui, locale, doc, resource } = useSite()
 const entry = computed(() => catalog.find(item => item.slug === props.page.slug))
+const blocks = computed(() => blocksOf(entry.value ?? props.page))
+const guide = computed(() => sections[props.page.slug] ?? [])
 const md = computed(() => resource('/docs/' + props.page.slug + '.md'))
 const index = computed(() => pages.indexOf(props.page))
 const prev = computed(() => pages[index.value - 1])
 const next = computed(() => pages[index.value + 1])
-const tr = computed(() => locale.value === 'tr')
-const toc = computed(() => {
-  const links: [string, string][] = []
-  if (entry.value) {
-    links.push(['preview', ui.value.code.preview], ['installation', ui.value.docs.install])
-    if (entry.value.examples.length) links.push(['examples', tr.value ? 'Örnekler' : 'Examples'])
-    links.push(['api', 'API'])
-    if (entry.value.a11y) links.push(['accessibility', tr.value ? 'Erişilebilirlik' : 'Accessibility'])
-  } else {
-    if (props.page.slug === 'introduction') links.push(['components', ui.value.nav.components])
-    sections[props.page.slug]?.forEach((s, i) => links.push(['guide-' + i, s.title[locale.value]]))
-  }
-  return links
-})
-const tempo = (p: ComponentPage) => p.props.some(row => row.name === 'tempo')
+const toc = computed(() => [
+  ...blocks.value.flatMap((block): [string, string][] => block.type === 'h' ? [[anchor(block.text.en), block.text[locale.value]]]
+    : block.type === 'install' ? [['installation', ui.value.docs.install]] : []),
+  ...guide.value.map((section): [string, string] => [anchor(section.title.en), section.title[locale.value]]),
+])
+const heading = 'scroll-mt-24 pt-10 text-title font-semibold tracking-[-0.02em]'
 </script>
 
 <template>
   <main id="main" class="frame grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:pl-0 xl:grid-cols-[256px_minmax(0,1fr)_200px] xl:gap-12">
     <DocsSidebar :slug="page.slug" />
-    <article class="mx-auto w-full max-w-[760px] min-w-0 py-10 text-body md:py-14">
-      <header class="mb-8 flex flex-col gap-3">
+    <article class="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-5 py-10 text-body md:py-14">
+      <header class="flex flex-col gap-3 pb-3">
         <div class="flex items-center justify-between gap-4">
-          <span class="font-mono text-caption text-faint">{{ entry?.name ?? (tr ? 'Başlarken' : 'Get started') }}</span>
+          <span class="font-mono text-caption text-faint">{{ entry ? ui.nav.components : 'Get started' }}</span>
           <div class="flex items-center gap-1.5">
-            <NuxtLink v-if="prev" :to="doc(prev.slug)" class="meta-link" :aria-label="ui.docs.prev"><ArrowLeft :size="13" /></NuxtLink>
-            <NuxtLink v-if="next" :to="doc(next.slug)" class="meta-link" :aria-label="ui.docs.next"><ArrowRight :size="13" /></NuxtLink>
+            <NuxtLink v-if="prev" :to="doc(prev.slug)" class="meta-link" :aria-label="ui.docs.prev + ': ' + prev.title[locale]"><HugeiconsIcon :icon="ArrowLeft02Icon" :size="14" /></NuxtLink>
+            <NuxtLink v-if="next" :to="doc(next.slug)" class="meta-link" :aria-label="ui.docs.next + ': ' + next.title[locale]"><HugeiconsIcon :icon="ArrowRight02Icon" :size="14" /></NuxtLink>
           </div>
         </div>
-        <h1 class="font-display text-[40px] leading-[1.05] tracking-[-0.01em]">{{ page.title[locale] }}</h1>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="font-display text-[40px] leading-[1.05]">{{ page.title[locale] }}</h1>
+          <PageBadge v-if="entry" :slug="entry.slug" />
+        </div>
         <p class="max-w-[60ch] text-lead text-muted-foreground"><InlineText :text="page.description[locale]" /></p>
         <div class="flex flex-wrap gap-2 pt-1">
           <CopyButton :url="md" class="meta-link" />
-          <a class="meta-link px-2.5" :href="md"><FileText :size="13" /> Markdown</a>
+          <a class="meta-link px-2.5" :href="md"><HugeiconsIcon :icon="FileTextIcon" :size="14" /> Markdown</a>
+          <a v-if="entry" class="meta-link px-2.5" :href="REPO_URL + '/blob/main/src/components/liquid-glass/' + entry.entry + '.ts'" target="_blank" rel="noreferrer">
+            <svg viewBox="0 0 16 16" fill="currentColor" class="size-3.5" aria-hidden="true"><path :d="GITHUB_MARK" /></svg> {{ ui.docs.source }} <HugeiconsIcon :icon="ArrowUpRight01Icon" :size="12" />
+          </a>
         </div>
       </header>
       <template v-if="entry">
-        <section id="preview"><Preview :id="entry.hero" :tempo="tempo(entry)" /></section>
-        <div class="mt-9 grid gap-6 sm:grid-cols-2">
-          <section v-for="(list, i) in [entry.use, entry.avoid]" :key="i">
-            <h2 class="text-body-sm font-medium">{{ i ? ui.docs.avoid : ui.docs.use }}</h2>
-            <ul class="mt-3 grid list-disc gap-2 pl-4 text-body-sm text-muted-foreground">
-              <li v-for="item in list" :key="item.en"><InlineText :text="item[locale]" /></li>
+        <ComponentNews :slug="entry.slug" />
+        <section id="preview" class="scroll-mt-24"><Preview :id="entry.hero" :tempo="entry.props.some(row => row.name === 'tempo')" /></section>
+      </template>
+      <template v-for="(block, i) in blocks" :key="i">
+        <p v-if="block.type === 'p'" class="text-muted-foreground"><InlineText :text="block.text[locale]" /></p>
+        <h2 v-else-if="block.type === 'h'" :id="anchor(block.text.en)" :class="heading">{{ block.text[locale] }}</h2>
+        <ul v-else-if="block.type === 'list'" class="flex list-disc flex-col gap-2 pl-5 text-muted-foreground marker:text-border-strong">
+          <li v-for="item in block.items" :key="item.en"><InlineText :text="item[locale]" /></li>
+        </ul>
+        <p v-else-if="block.type === 'note'" class="mt-4 border-l-2 border-border-strong pl-4 text-ui leading-relaxed text-muted-foreground"><InlineText :text="block.text[locale]" /></p>
+        <figure v-else-if="block.type === 'demo'" class="flex flex-col gap-3">
+          <figcaption v-if="block.title" class="text-body-sm font-medium">{{ block.title[locale] }}</figcaption>
+          <Preview :id="block.id" />
+        </figure>
+        <CodeBlock v-else-if="block.type === 'code'" :title="block.title" :code="block.code" />
+        <CardPlayground v-else-if="block.type === 'playground'" />
+        <div v-else-if="block.type === 'when' && entry" class="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+          <section v-for="(list, column) in [entry.use, entry.avoid]" :key="column" class="flex flex-col gap-3 bg-background p-5">
+            <p class="text-ui font-medium">{{ column ? ui.docs.avoid : ui.docs.use }}</p>
+            <ul class="flex flex-col gap-2.5">
+              <li v-for="item in list" :key="item.en" class="flex gap-2.5 text-body-sm leading-relaxed text-muted-foreground">
+                <HugeiconsIcon :icon="column ? MinusIcon : CheckIcon" class="mt-1 size-3.5 shrink-0" :class="column ? 'text-faint' : 'text-kind-new'" />
+                <span><InlineText :text="item[locale]" /></span>
+              </li>
             </ul>
           </section>
         </div>
-        <section id="installation" class="mt-12 space-y-4">
-          <h2 class="text-title font-semibold">{{ ui.docs.install }}</h2>
-          <p class="text-muted-foreground">
-            {{ isPreview ? previewInstall[locale] : '' }}
-            {{ tr ? 'Kurulumdan sonra nuxt-vue-liquid-glass/style.css dosyasını bir kez içe aktar.' : 'After installation, import nuxt-vue-liquid-glass/style.css once.' }}
-          </p>
-          <CodeBlock title="Terminal" :code="install" />
-          <Download />
-          <div class="flex flex-wrap justify-between gap-2 text-ui">
-            <NuxtLink class="underline underline-offset-4" :to="doc('installation')">Vue 3 · Nuxt · {{ ui.docs.manualLink }}</NuxtLink>
-            <a :href="resource('/r/' + entry.slug + '.json')" class="link">{{ ui.docs.source }} (JSON) ↗</a>
+        <template v-else-if="block.type === 'install' && entry">
+          <h2 id="installation" :class="heading">{{ ui.docs.install }}</h2>
+          <div class="flex flex-col gap-3">
+            <InstallCommand :item="entry.slug" />
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-ui text-muted-foreground">
+              <span class="flex gap-1.5">
+                <span v-for="name in NO_DEPENDENCIES.includes(entry.slug) ? [ui.docs.noDeps] : ['@ui-sdk/core', '@ui-sdk/vue']" :key="name" class="inline-flex h-6 items-center rounded-full border border-border px-2.5 font-mono text-micro">{{ name }}</span>
+              </span>
+              <NuxtLink class="underline-offset-4 hover:text-foreground hover:underline" :to="doc('installation')">{{ ui.docs.manualLink }} →</NuxtLink>
+            </div>
           </div>
-        </section>
-        <section v-if="entry.examples.length" id="examples" class="mt-14 space-y-8">
-          <h2 class="text-title font-semibold">{{ tr ? 'Örnekler' : 'Examples' }}</h2>
-          <section v-for="example in entry.examples" :key="example.id">
-            <h3 class="mb-4 font-medium">{{ example.title?.[locale] ?? ui.code.example }}</h3>
-            <Preview :id="example.id" />
-          </section>
-        </section>
-        <section id="api" class="mt-14">
-          <h2 class="mb-4 text-title font-semibold">API</h2>
-          <div class="overflow-x-auto">
-            <table class="w-full table-fixed text-left text-ui wrap-anywhere">
-              <thead class="text-caption text-muted-foreground">
-                <tr><th class="w-1/3">{{ ui.docs.prop }}</th><th>{{ ui.docs.type }}</th><th class="w-1/4">{{ ui.docs.default }}</th></tr>
-              </thead>
-              <tbody v-for="row in entry.props" :key="row.name" class="border-t border-border">
-                <tr class="align-top font-mono"><td class="pt-4 pr-3">{{ row.name }}</td><td class="pt-4 pr-3">{{ row.type }}</td><td class="pt-4">{{ row.default ?? '—' }}</td></tr>
-                <tr><td colspan="3" class="pt-2 pb-4 leading-relaxed text-muted-foreground"><InlineText :text="row.description[locale]" /></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <section v-if="entry.a11y" id="accessibility" class="mt-12">
-          <h2 class="mb-4 text-title font-semibold">{{ tr ? 'Erişilebilirlik' : 'Accessibility' }}</h2>
-          <p class="text-muted-foreground"><InlineText :text="entry.a11y[locale]" /></p>
-        </section>
-      </template>
-      <template v-else>
-        <p v-if="page.slug === 'introduction'" class="mb-5 text-muted-foreground">{{ tr
-          ? 'Örnekler canlıdır. Bileşenleri burada deneyebilir, ayrıntıları ve Vue kodunu görmek için aşağıdaki bağlantılardan birini açabilirsin.'
-          : 'Try the controls directly in this gallery. Open a component to see its Vue code, installation steps and API.' }}</p>
-        <div v-if="page.slug === 'introduction'" id="components" class="grid grid-flow-dense gap-3 sm:grid-cols-2">
+        </template>
+        <div v-else-if="block.type === 'props' && entry" class="scroll-area overflow-x-auto" tabindex="0" role="region" :aria-label="ui.docs.prop">
+          <table class="w-full min-w-[560px] text-left text-ui">
+            <thead class="text-caption text-muted-foreground">
+              <tr><th class="w-[38%] py-2 pr-4 font-medium">{{ ui.docs.prop }}</th><th class="w-[32%] py-2 pr-4 font-medium">{{ ui.docs.type }}</th><th class="py-2 font-medium">{{ ui.docs.default }}</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in entry.props" :key="row.name" class="border-t border-border align-top">
+                <td class="py-3 pr-4">
+                  <code class="font-mono font-medium wrap-anywhere">{{ row.name }}</code>
+                  <p class="mt-1 leading-relaxed text-muted-foreground"><InlineText :text="row.description[locale]" /></p>
+                </td>
+                <td class="py-3 pr-4 font-mono text-caption wrap-anywhere text-(--tok-tag)">{{ row.type }}</td>
+                <td class="py-3 font-mono text-caption wrap-anywhere text-muted-foreground">{{ row.default ?? '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-else-if="block.type === 'index'" id="components" class="grid grid-flow-dense gap-3 sm:grid-cols-2">
           <section v-for="item in catalog" :key="item.slug" class="group relative flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-stage"
-            :class="{ 'sm:col-span-2': item.slug === 'button' || item.slug === 'carousel' }">
+            :class="{ 'sm:col-span-2': item.slug === 'button' }">
             <Preview :id="item.hero" tile />
             <NuxtLink :to="doc(item.slug)" :aria-label="item.title[locale]" class="group/link relative flex items-end justify-between gap-6 px-7 pt-4 pb-6">
               <span class="flex min-w-0 flex-col gap-1">
@@ -119,24 +128,35 @@ const tempo = (p: ComponentPage) => p.props.some(row => row.name === 'tempo')
                 <span class="max-w-[40ch] text-body-sm leading-snug text-muted-foreground">{{ item.signature[locale] }}</span>
               </span>
               <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] transition-[background-color,translate] duration-150 group-hover/link:bg-foreground/[0.11] motion-safe:group-hover/link:translate-x-0.5">
-                <ArrowRight :size="16" />
+                <HugeiconsIcon :icon="ArrowRight02Icon" :size="16" />
               </span>
             </NuxtLink>
           </section>
         </div>
-        <section v-for="(s, i) in sections[page.slug]" :id="'guide-' + i" :key="i" class="mt-10 space-y-4">
-          <h2 class="text-title font-semibold">{{ s.title[locale] }}</h2>
-          <p class="text-muted-foreground"><InlineText :text="s.body[locale]" /></p>
-          <Download v-if="s.download && archive" />
-          <CodeBlock v-if="s.code" :title="s.file" :code="s.code" />
-          <a v-if="s.href" :href="resource(s.href)" class="font-mono text-ui underline">{{ resource(s.href) }} ↗</a>
-        </section>
       </template>
-      <nav :aria-label="ui.docs.pagination" class="mt-14 flex justify-between gap-4 border-t border-border pt-6 text-body-sm font-medium">
-        <NuxtLink v-if="prev" class="link flex items-center gap-2" :to="doc(prev.slug)"><ArrowLeft :size="16" /> {{ prev.title[locale] }}</NuxtLink>
-        <NuxtLink v-if="next" class="link ml-auto flex items-center gap-2" :to="doc(next.slug)">{{ next.title[locale] }} <ArrowRight :size="16" /></NuxtLink>
+      <template v-for="s in guide" :key="s.title.en">
+        <h2 :id="anchor(s.title.en)" :class="heading">{{ s.title[locale] }}</h2>
+        <p v-if="s.body" class="text-muted-foreground"><InlineText :text="s.body[locale]" /></p>
+        <ul v-if="s.items" class="flex list-disc flex-col gap-2 pl-5 text-muted-foreground marker:text-border-strong">
+          <li v-for="item in s.items" :key="item.en"><InlineText :text="item[locale]" /></li>
+        </ul>
+        <InstallCommand v-if="s.install" :item="s.install" />
+        <Download v-if="s.download && archive" class="self-start" />
+        <CodeBlock v-if="s.code" :title="s.file" :code="s.code" />
+        <a v-if="s.href" :href="resource(s.href)" class="self-start font-mono text-ui underline">{{ resource(s.href) }} ↗</a>
+      </template>
+      <nav :aria-label="ui.docs.pagination" class="mt-7 grid grid-cols-2 gap-3 text-ui">
+        <NuxtLink v-if="prev" class="flex flex-col gap-1 rounded-xl border border-border p-4 transition-colors hover:bg-muted" :to="doc(prev.slug)">
+          <span class="flex items-center gap-1 text-muted-foreground"><HugeiconsIcon :icon="ArrowLeft02Icon" :size="14" /> {{ ui.docs.prev }}</span>
+          <span class="font-medium">{{ prev.title[locale] }}</span>
+        </NuxtLink>
+        <span v-else />
+        <NuxtLink v-if="next" class="flex flex-col items-end gap-1 rounded-xl border border-border p-4 text-right transition-colors hover:bg-muted" :to="doc(next.slug)">
+          <span class="flex items-center gap-1 text-muted-foreground">{{ ui.docs.next }} <HugeiconsIcon :icon="ArrowRight02Icon" :size="14" /></span>
+          <span class="font-medium">{{ next.title[locale] }}</span>
+        </NuxtLink>
       </nav>
     </article>
-    <TableOfContents :items="toc" />
+    <TableOfContents v-if="toc.length > 1" :items="toc" />
   </main>
 </template>

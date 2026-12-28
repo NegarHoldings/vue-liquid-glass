@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, type CSSProperties } from 'vue'
-import { Cloud, Navigation } from '@lucide/vue'
-import { GlassCard } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { CloudIcon, NavigationIcon } from '@hugeicons/core-free-icons'
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 
 const colours = ['#0a84ff', '#ff6b3d', '#30d158', '#ff375f', '#ffd60a', '#bf5af2']
 const FADE = `url("data:image/svg+xml,${encodeURIComponent(
@@ -55,14 +56,14 @@ const events = [
       <div>
         <p class="flex items-center gap-1 text-[13px] font-semibold">
           Istanbul
-          <Navigation class="size-2.5 fill-current" />
+          <HugeiconsIcon :icon="NavigationIcon" class="size-2.5 fill-current" />
         </p>
         <p class="mt-0.5 text-[44px] leading-none font-light tracking-[-0.04em]">16°</p>
       </div>
       <div class="text-[12px] leading-snug font-semibold">
-        <Cloud class="mb-1 size-4 fill-current" />
+        <HugeiconsIcon :icon="CloudIcon" class="mb-1 size-4 fill-current" />
         <p>Cloudy</p>
-        <p class="opacity-60">H:19° L:15°</p>
+        <p class="opacity-80">H:19° L:15°</p>
       </div>
     </GlassCard>
 
@@ -76,7 +77,7 @@ const events = [
           <span class="w-1 shrink-0 rounded-full" :style="{ background: e.colour }" />
           <span>
             <span class="block text-[13px] leading-tight font-semibold">{{ e.title }}</span>
-            <span class="block text-[11px] font-medium opacity-60">{{ e.note }}</span>
+            <span class="block text-[11px] font-medium opacity-80">{{ e.note }}</span>
           </span>
         </li>
       </ul>

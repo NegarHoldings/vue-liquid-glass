@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount } from 'vue'
-import { GlassButton, GlassToaster, createToaster } from 'nuxt-vue-liquid-glass'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassToaster, createToaster } from '@/components/liquid-glass/glass-toast'
 
 const toast = createToaster()
 let uploads = 0

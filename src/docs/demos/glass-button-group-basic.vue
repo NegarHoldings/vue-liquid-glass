@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { ArrowLeft, Archive, Flag, Clock, Ellipsis, MailOpen, Tag, BellOff, Trash2 } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArchiveIcon, ArrowLeft02Icon, BellOffIcon, Clock01Icon, Delete02Icon, EllipsisIcon, Flag02Icon, MailOpenIcon, Tag01Icon } from '@hugeicons/core-free-icons'
+import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
 import {
-  GlassButtonGroup,
-  GlassButtonGroupItem,
   GlassMenu,
   GlassMenuTrigger,
   GlassMenuContent,
   GlassMenuItem,
   GlassMenuSeparator,
-} from 'nuxt-vue-liquid-glass'
+} from '@/components/liquid-glass/glass-menu'
 
 const COLS = 13
 const ROWS = 7
@@ -29,48 +29,48 @@ const fade = (col: number, row: number) => {
       </span>
     </div>
     <GlassButtonGroup aria-label="Message">
-      <GlassButtonGroup class="bg-neutral-900 text-white">
+      <GlassButtonGroup>
         <GlassButtonGroupItem reveal="Back">
-          <ArrowLeft />
+          <HugeiconsIcon :icon="ArrowLeft02Icon" />
         </GlassButtonGroupItem>
       </GlassButtonGroup>
       <GlassButtonGroup>
         <GlassButtonGroupItem reveal="Archive" class="@min-[440px]:[--glass-open:1]">
-          <Archive />
+          <HugeiconsIcon :icon="ArchiveIcon" />
         </GlassButtonGroupItem>
         <GlassButtonGroupItem reveal="Report" class="@min-[440px]:[--glass-open:1]">
-          <Flag />
+          <HugeiconsIcon :icon="Flag02Icon" />
         </GlassButtonGroupItem>
       </GlassButtonGroup>
-      <GlassButtonGroup material="clear">
+      <GlassButtonGroup>
         <GlassButtonGroupItem reveal="Snooze">
-          <Clock />
+          <HugeiconsIcon :icon="Clock01Icon" />
         </GlassButtonGroupItem>
       </GlassButtonGroup>
       <GlassMenu>
         <GlassButtonGroup>
           <GlassMenuTrigger as-child>
             <GlassButtonGroupItem aria-label="More" class="px-0">
-              <Ellipsis />
+              <HugeiconsIcon :icon="EllipsisIcon" />
             </GlassButtonGroupItem>
           </GlassMenuTrigger>
         </GlassButtonGroup>
         <GlassMenuContent align="end">
           <GlassMenuItem>
-            <MailOpen />
+            <HugeiconsIcon :icon="MailOpenIcon" />
             Mark as read
           </GlassMenuItem>
           <GlassMenuItem>
-            <Tag />
+            <HugeiconsIcon :icon="Tag01Icon" />
             Add label
           </GlassMenuItem>
           <GlassMenuItem>
-            <BellOff />
+            <HugeiconsIcon :icon="BellOffIcon" />
             Mute thread
           </GlassMenuItem>
           <GlassMenuSeparator />
           <GlassMenuItem destructive>
-            <Trash2 />
+            <HugeiconsIcon :icon="Delete02Icon" />
             Delete
           </GlassMenuItem>
         </GlassMenuContent>

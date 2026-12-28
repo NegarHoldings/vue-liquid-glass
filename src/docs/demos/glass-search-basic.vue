@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
-import { Folder, LayoutGrid, Users, Zap } from '@lucide/vue'
-import { GlassSearch, type GlassSearchLayer } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Folder01Icon, LayoutGridIcon, UsersIcon, ZapIcon } from '@hugeicons/core-free-icons'
+import { GlassSearch, type GlassSearchLayer } from '@/components/liquid-glass/glass-search'
 
 const opened = ref('')
 const files = ['Friday khutbah notes.md', 'Hajj checklist.pdf', 'Nawawi forty hadith.pdf', 'Ramadan plan.md', 'Sirah reading list.md', 'Zakat sheet.xlsx']
@@ -10,7 +11,7 @@ const layers: GlassSearchLayer[] = [
   {
     value: 'apps',
     label: 'Apps',
-    icon: h(LayoutGrid),
+    icon: h(HugeiconsIcon, { icon: LayoutGridIcon }),
     items: [
       { value: 'calendar', label: 'Calendar', keywords: ['hijri'] },
       { value: 'maps', label: 'Maps' },
@@ -23,7 +24,7 @@ const layers: GlassSearchLayer[] = [
   {
     value: 'files',
     label: 'Files',
-    icon: h(Folder),
+    icon: h(HugeiconsIcon, { icon: Folder01Icon }),
     // A layer that takes a while: it answers half a second later, and its results join the list then.
     search: (query, signal) =>
       new Promise((resolve) => {
@@ -34,7 +35,7 @@ const layers: GlassSearchLayer[] = [
   {
     value: 'people',
     label: 'People',
-    icon: h(Users),
+    icon: h(HugeiconsIcon, { icon: UsersIcon }),
     items: [
       { value: 'bilal', label: 'Bilal ibn Rabah', description: 'The first muezzin' },
       { value: 'muadh', label: 'Muadh ibn Jabal', description: 'Teacher of Yemen' },
@@ -45,7 +46,7 @@ const layers: GlassSearchLayer[] = [
   {
     value: 'actions',
     label: 'Actions',
-    icon: h(Zap),
+    icon: h(HugeiconsIcon, { icon: ZapIcon }),
     items: [
       { value: 'new-note', label: 'New note', keywords: ['create', 'write'] },
       { value: 'sadaqah', label: 'Give sadaqah', keywords: ['charity', 'donate'] },

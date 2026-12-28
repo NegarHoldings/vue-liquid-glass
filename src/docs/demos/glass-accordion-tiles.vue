@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { GlassAccordion, GlassAccordionItem, GlassAccordionTrigger, GlassAccordionContent } from 'nuxt-vue-liquid-glass'
+import {
+  GlassAccordion,
+  GlassAccordionItem,
+  GlassAccordionTrigger,
+  GlassAccordionContent,
+} from '@/components/liquid-glass/glass-accordion'
 
 const COLS = 13
 const ROWS = 11

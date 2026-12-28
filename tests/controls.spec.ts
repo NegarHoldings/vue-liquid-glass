@@ -313,6 +313,29 @@ test('all four menu directions align with the corresponding edge and close repea
   }
 })
 
+test('a date reel says the value the browser holds, not the one the server wrote', async ({ page }) => {
+  // The server writes tomorrow's date. By the time the page opens the browser is years further on.
+  await page.clock.setFixedTime(new Date('2031-05-06T10:00:00'))
+  const stage = await demo(page, 'date-reel')
+  const year = stage.getByRole('spinbutton', { name: /year/i })
+  await expect(year).toHaveAttribute('aria-valuenow', '2031')
+  await expect(year).toHaveAttribute('aria-valuetext', '2031')
+})
+
+test('a popup over its button opens around it, not under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  for (const [slug, slot] of [['popover', 'popover-trigger'], ['dropdown-menu', 'menu-trigger']] as const) {
+    const trigger = (await demo(page, slug)).locator(`[data-slot="${slot}"]`)
+    await trigger.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const a = (await trigger.boundingBox())!
+    await trigger.click()
+    const panel = page.locator('[data-glass-popup]')
+    await expect(panel.locator('[data-glass-list]')).toHaveCSS('opacity', '1')
+    const b = (await panel.boundingBox())!
+    expect(Math.abs(a.y + a.height / 2 - b.y - b.height / 2), slug).toBeLessThan(2)
+  }
+})
+
 test('a centered popover stays reachable when its trigger is against either viewport edge', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const stage = await demo(page, 'popover')
@@ -359,4 +382,25 @@ test('toaster custom slot carries the sender and reply action', async ({ page })
   await expect(toast).toContainText('HG')
   await toast.getByRole('button', { name: 'Reply' }).click()
   await expect(stage.getByText('Replying to Hollis Grant')).toBeVisible()
+})
+
+test('a popover closed as it opens leaves the page', async ({ page }) => {
+  await page.goto('/docs/popover')
+  await expect(page.locator('style#glass-critical')).toHaveCount(0)
+  const trigger = page.locator('[data-demo="glass-popover-basic"] button').first()
+  // Once in full, so the glass has landed before.
+  await trigger.press('Enter')
+  await page.waitForTimeout(700)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.waitForTimeout(700)
+  for (let i = 0; i < 12; i++) {
+    // Both within one frame: the glass never draws the panel.
+    await trigger.evaluate(async (el: HTMLElement) => {
+      el.click()
+      for (let n = 0; n < 20 && !document.querySelector('[role=dialog][data-open]'); n++) await Promise.resolve()
+      ;(document.querySelector('[role=dialog]') ?? el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    })
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 3000 })
+  }
 })

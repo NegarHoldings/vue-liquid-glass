@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Switch } from 'nuxt-vue-liquid-glass'
+import { Switch } from '@/components/liquid-glass/controls/Switch'
 
 const colors = { Blue: undefined, Green: '#34c759', Orange: '#ff9500', Pink: '#ff2d55' }
 </script>

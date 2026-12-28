@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RangeSlider } from 'nuxt-vue-liquid-glass'
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 
 const brightness = ref(40)
 </script>

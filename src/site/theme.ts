@@ -1,5 +1,6 @@
 import { BAR } from "./head-script"
 import { THEME_KEY } from "./i18n"
+import { playReveal, wakeSound } from "./sound"
 
 
 
@@ -49,13 +50,16 @@ export const warmTheme = () => void sweep().catch(() => {})
  * WebGL, no view transitions, one already on the screen) the theme is set at once, as before.
  */
 export function turnTheme(t: Theme, control: Element) {
+  wakeSound()
   sweep().then(
     ({ sweepFrom, sweepPage }) => {
       // The page leans in towards the switch itself, as in glimm's demo (`center` gives its
       // middle), not towards the top of the screen its band comes from.
       const { at, keep, above } = sweepFrom(control, 'center')
-      const played = sweepPage({ at, keep, above, from: 'top', colors: null, tune: { ...TURN, palette: PALETTE[t] }, work: Promise.resolve(), change: () => setTheme(t) })
-      if (!played) setTheme(t)
+      let letGo: (() => void) | undefined
+      const played = sweepPage({ at, keep, above, from: 'top', colors: null, tune: { ...TURN, palette: PALETTE[t] }, work: Promise.resolve(), change: () => { letGo?.(); setTheme(t) } })
+      if (played) letGo = playReveal(t, 0.7)
+      else setTheme(t)
     },
     () => setTheme(t),
   )

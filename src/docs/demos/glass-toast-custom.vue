@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { h, onBeforeUnmount, ref } from 'vue'
-import { Mail } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Mail01Icon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 import {
-  GlassButton, GlassToaster, createToaster, GlassToast, GlassToastTitle, GlassToastDescription, GlassToastAction,
-} from 'nuxt-vue-liquid-glass'
+  GlassToaster,
+  createToaster,
+  GlassToast,
+  GlassToastTitle,
+  GlassToastDescription,
+  GlassToastAction,
+} from '@/components/liquid-glass/glass-toast'
 
 const messages = [
   { title: 'Hollis Grant', description: 'Can you review the draft before noon?', data: { initials: 'HG', color: '#2563eb' } },
@@ -37,7 +44,7 @@ function fade(i: number) {
         <span class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10" />
       </span>
     </div>
-    <GlassButton size="lg" :icon="h(Mail)" icon-position="start" @click="receive">New message</GlassButton>
+    <GlassButton size="lg" :icon="h(HugeiconsIcon, { icon: Mail01Icon })" icon-position="start" @click="receive">New message</GlassButton>
     <p aria-live="polite" class="h-5 text-sm text-neutral-500 dark:text-neutral-400">
       {{ replied && 'Replying to ' + replied }}
     </p>

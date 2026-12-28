@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h } from 'vue'
-import { Play } from '@lucide/vue'
-import { GlassButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { PlayIcon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 
 const COLS = 13
 const ROWS = 7
@@ -21,6 +22,6 @@ const fade = (col: number, row: number) => {
         <span class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10" />
       </span>
     </div>
-    <GlassButton size="xl" :tint="0" :icon="h(Play)" icon-position="start">Play</GlassButton>
+    <GlassButton size="xl" :tint="0" :icon="h(HugeiconsIcon, { icon: PlayIcon })" icon-position="start">Play</GlassButton>
   </div>
 </template>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { GlassButton, GlassTabs, sweepFrom, sweepPage, type SweepFrom } from 'nuxt-vue-liquid-glass'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
+import { sweepFrom, sweepPage, type SweepFrom } from '@/components/liquid-glass/glass-sweep'
 
 const SETS: { name: string; colors: string[] | null }[] = [
   { name: 'Kit', colors: null },

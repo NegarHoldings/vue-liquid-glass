@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
-import { Link } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Link02Icon } from '@hugeicons/core-free-icons'
 import {
-  GlassDialog, GlassDialogTrigger, GlassDialogContent, GlassDialogTitle,
-  GlassDialogDescription, GlassDialogFooter, GlassDialogClose,
-} from 'nuxt-vue-liquid-glass'
+  GlassDialog,
+  GlassDialogTrigger,
+  GlassDialogContent,
+  GlassDialogTitle,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogClose,
+} from '@/components/liquid-glass/glass-dialog'
 
 const photos = ['#0a84ff', '#ff6b3d', '#ffd60a', '#30d158', '#bf5af2', '#ff375f', '#64d2ff', '#ff9f0a']
 const copied = ref(false)
@@ -22,7 +28,7 @@ const copied = ref(false)
       </div>
     </div>
     <GlassDialog modal="trap-focus">
-      <GlassDialogTrigger size="lg" :icon="h(Link)" icon-position="start">
+      <GlassDialogTrigger size="lg" :icon="h(HugeiconsIcon, { icon: Link02Icon })" icon-position="start">
         {{ copied ? 'Link copied' : 'Share album' }}
       </GlassDialogTrigger>
       <GlassDialogContent inline>

@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
-import { Pencil } from '@lucide/vue'
-import { GlassDialog, GlassDialogTrigger, GlassDialogContent, GlassDialogTitle, GlassDialogDescription, GlassDialogFooter, GlassDialogClose } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { PencilIcon } from '@hugeicons/core-free-icons'
+import {
+  GlassDialog,
+  GlassDialogTrigger,
+  GlassDialogContent,
+  GlassDialogTitle,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogClose,
+} from '@/components/liquid-glass/glass-dialog'
 
 const name = ref('Spring launch')
 function save(event: SubmitEvent) {
@@ -26,7 +35,7 @@ function fade(i: number) {
       </span>
     </div>
     <GlassDialog>
-      <GlassDialogTrigger size="lg" :icon="h(Pencil)" icon-position="start">{{ name }}</GlassDialogTrigger>
+      <GlassDialogTrigger size="lg" :icon="h(HugeiconsIcon, { icon: PencilIcon })" icon-position="start">{{ name }}</GlassDialogTrigger>
       <GlassDialogContent>
         <GlassDialogTitle>Rename Board</GlassDialogTitle>
         <GlassDialogDescription>Everyone on the team will see the new name.</GlassDialogDescription>

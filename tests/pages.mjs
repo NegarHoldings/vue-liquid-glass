@@ -1,5 +1,5 @@
 // Local static build: NUXT_APP_BASE_URL=/vue-liquid-glass/ npm run generate && node tests/pages.mjs
-// Published site: node tests/pages.mjs https://onurgultekin.github.io/vue-liquid-glass/
+// Published site: node tests/pages.mjs https://negarholdings.github.io/vue-liquid-glass/
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
@@ -61,7 +61,6 @@ try {
   const assets = new Set()
   const missing = new Map([
     [url('docs/pages-smoke-missing/'), 'Page not found'],
-    [url('tr/docs/pages-smoke-missing/'), 'Sayfa bulunamadı'],
   ])
   async function openPage(options) {
     const page = await browser.newPage({ reducedMotion: 'reduce', ...options })
@@ -94,9 +93,9 @@ try {
   }
   const page = await openPage({ locale: 'en-US', viewport: { width: 1280, height: 880 } })
 
-  async function documentReady(path, lang = 'en') {
+  async function documentReady(path) {
     await expect(page).toHaveURL(current => current.href === url(path) || current.href === url(path + '/'), { timeout: 20000 })
-    await expect(page.locator('html')).toHaveAttribute('lang', lang)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(page.locator('#glass-critical')).toHaveCount(0)
     const links = await page.locator('link[href], a[href], script[src], img[src]').evaluateAll(nodes =>
       nodes.map(node => node.href || node.src).filter(Boolean))
@@ -123,8 +122,6 @@ try {
       await expect(icon).toBeVisible()
       await expect.poll(() => icon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
     }
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Onur Gültekin', exact: true }))
-      .toHaveAttribute('href', 'https://github.com/onurgultekin')
   }
 
   async function resource(path) {
@@ -139,7 +136,7 @@ try {
   await documentReady('')
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
   expect(assets.has('stylesheet') && assets.has('script'), 'Missing Nuxt CSS or JS').toBe(true)
-  await page.getByRole('slider').press('End')
+  await page.locator('[data-hero]').getByRole('slider').press('End')
   await documentReady('docs')
   await page.locator('#components').getByRole('link', { name: 'Select', exact: true }).click()
   await documentReady('docs/select')
@@ -160,22 +157,16 @@ try {
   await page.getByRole('option', { name: 'Express' }).click()
   await expect(trigger).toContainText('Express')
   await expect(page.locator('article a[href$="select.md"]')).toHaveAttribute('href', base.pathname + 'docs/select.md')
-  await expect(page.locator('article a[href$="select.json"]')).toHaveAttribute('href', base.pathname + 'r/select.json')
 
   await copyPage('Copy page', 'docs/select.md')
-  await page.locator('footer a[hreflang="tr"]').click()
-  await documentReady('tr/docs/select', 'tr')
-  await expect(preview.getByRole('tab', { name: 'Kod', exact: true })).toBeVisible()
-  await expect(page.locator('article a[href$="select.md"]')).toHaveAttribute('href', base.pathname + 'tr/docs/select.md')
-  await copyPage('Sayfayı kopyala', 'tr/docs/select.md')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(url('tr/docs/select/'))
-  await documentReady('tr/docs/select', 'tr')
-  await checkBrand('tr')
-  await page.getByRole('button', { name: 'Menü', exact: true }).click()
-  await page.getByRole('dialog').getByRole('link', { name: 'Kurulum' }).click()
-  await documentReady('tr/docs/installation', 'tr')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kurulum')
+  await page.goto(url('docs/select/'))
+  await documentReady('docs/select')
+  await checkBrand('')
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Installation' }).click()
+  await documentReady('docs/installation')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Installation')
   await expect(page.locator('main')).toContainText(pkg.name + '/style.css')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   const download = page.locator('main a[download]')
@@ -190,34 +181,24 @@ try {
   console.log(archive, 'SHA-256', sha256)
   if (process.env.RELEASE_SHA256) expect(sha256).toBe(process.env.RELEASE_SHA256)
   if (server) expect(bytes.equals(await readFile(resolve(root, archive)))).toBe(true)
-  await page.locator('footer a[hreflang="en"]').click()
-  await documentReady('docs/installation')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Installation')
   await page.reload()
   await documentReady('docs/installation')
 
-  // A Turkish browser opens English URLs in English until the visitor chooses Turkish.
+  // A browser in another language opens the English site, on a phone too.
   const phone = await openPage({ locale: 'tr-TR', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
   const deep = 'docs/select/?langtest=1#preview'
   await phone.goto(url(deep))
   await expect(phone).toHaveURL(url(deep))
   await expect(phone.locator('html')).toHaveAttribute('lang', 'en')
   await expect(phone.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
-  await phone.locator('footer a[hreflang="tr"]').tap()
-  await expect(phone).toHaveURL(url('tr/' + deep.replace('/?', '?')))
-  await expect(phone.locator('html')).toHaveAttribute('lang', 'tr')
-  await expect(phone.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
-  await phone.locator('#preview').getByRole('tab', { name: 'Kod', exact: true }).tap()
+  await phone.locator('#preview').getByRole('tab', { name: 'Code', exact: true }).tap()
   await expect(phone.locator('#preview pre')).toContainText('GlassSelect')
 
-  for (const lang of ['', 'tr/']) {
-    const markdown = lang + 'docs/select.md'
-    expect(await (await resource(markdown)).text()).toContain('## GlassSelect')
-    const index = await (await resource(lang + 'llms.txt')).text()
-    expect(index).toContain('(' + base.pathname + markdown + ')')
-    expect(index).not.toMatch(/\]\(\/(?:tr\/)?docs\//)
-    expect(await (await resource(lang + 'llms-full.txt')).text()).toContain('## GlassSelect')
-  }
+  expect(await (await resource('docs/select.md')).text()).toContain('## GlassSelect')
+  const index = await (await resource('llms.txt')).text()
+  expect(index).toContain('(' + base.pathname + 'docs/select.md)')
+  expect(index).not.toMatch(/\]\(\/docs\//)
+  expect(await (await resource('llms-full.txt')).text()).toContain('## GlassSelect')
   const catalog = await (await resource('r/index.json')).json()
   expect(catalog.name).toBe(pkg.name)
   expect(catalog.version).toBe(pkg.version)
@@ -230,7 +211,7 @@ try {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
   }
   expect([...errors]).toEqual([])
-  console.log('Pages smoke passed at ' + base.href + ' (SSR, hydration, English/Turkish, mobile, Vue source, select, package and static resources).')
+  console.log('Pages smoke passed at ' + base.href + ' (SSR, hydration, mobile, Vue source, select, package and static resources).')
 } finally {
   await browser?.close()
   server?.close()

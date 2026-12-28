@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h } from 'vue'
-import { Plus } from '@lucide/vue'
-import { GlassActionButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { PlusIcon } from '@hugeicons/core-free-icons'
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button'
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 900))
 async function fail() {
@@ -16,7 +17,7 @@ async function fail() {
       size="lg"
       material="tinted"
       class="bg-blue-600 text-white"
-      :icon="h(Plus)"
+      :icon="h(HugeiconsIcon, { icon: PlusIcon })"
       pending-label="Adding"
       success-label="Added"
       :reset-after="2400"

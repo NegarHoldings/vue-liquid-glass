@@ -5,6 +5,7 @@ import { computed, defineComponent, h, mergeProps, onMounted, onUnmounted, ref, 
 import type { PartProps } from './glass-parts'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
+import { DEFAULT_SURFACE, useSurfacePicker, type GlassSurface } from './glass-surface'
 
 export type GlassInputSize = 'sm' | 'md' | 'lg'
 
@@ -23,6 +24,8 @@ export type GlassInputProps = {
   shake?: boolean
   /** Glass look. Default `clear`: frosts and bends what is behind. `tinted` takes the field's own `bg-*` class. */
   material?: GlassMaterial
+  /** Which glass (clear): `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `hybrid` (`liquid` where you tint or tune the glass yourself). */
+  surface?: GlassSurface
   /** Clear glass: how much tint covers the backdrop (0–1, default 0.74, as Search's). */
   tint?: number
   /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3.5, as Search's). */
@@ -135,8 +138,9 @@ export const GlassInput = defineComponent({
     clearLabel: { type: String, default: 'Clear' },
     shake: { type: Boolean, default: true },
     material: { type: String as PropType<GlassMaterial>, default: 'clear' },
-    tint: { type: Number, default: 0.74 },
-    blur: { type: Number, default: 3.5 },
+    surface: String as PropType<GlassSurface>,
+    tint: Number,
+    blur: Number,
     optics: Object as PropType<GlassOptics>,
     className: String, inputClassName: String,
     controller: Object as PropType<ReturnType<typeof createInputController>>,
@@ -145,6 +149,7 @@ export const GlassInput = defineComponent({
   },
   emits: ['valueChange', 'update:modelValue', 'update:value'],
   setup(props, { attrs, slots, emit, expose }) {
+    const pick = useSurfacePicker()
     const own = createInputController()
     const field = computed(() => props.controller ?? own)
     const typed = ref(!!props.defaultValue)
@@ -189,7 +194,9 @@ export const GlassInput = defineComponent({
     })
 
     return () => {
-      const { clearable, clearLabel, material, tint, blur, disabled } = props
+      const { clearable, clearLabel, material, tint = 0.74, blur = 3.5, disabled } = props
+      // (A tint, a frost or optics of yours are those of `liquid`.)
+      const surface = pick(props.surface, props.tint === undefined && props.blur === undefined && !props.optics ? DEFAULT_SURFACE : 'liquid')
       const { class: classes, style, ...inputAttrs } = attrs
       const s = sizes[props.size]
       const width = /(^|\s)!?(w-|max-w-full)/.test([classes, props.className].join(' ')) ? '' : 'w-72 max-w-full'
@@ -199,10 +206,10 @@ export const GlassInput = defineComponent({
       const adorn = (value: VNodeChild) => value && h('span', { class: 'flex shrink-0 items-center whitespace-nowrap opacity-60 select-none' }, [value])
       return h(InputGroup, {
         ref: host, 'data-glass-host': '',
-        style: [{ height: s.h + 'px', paddingLeft: s.pad + 'px', paddingRight: s.pad + 'px' }, style],
+        style: [{ height: s.h + 'px', paddingInline: s.pad + 'px' }, style],
         class: ['group/glass relative inline-flex shrink-0 cursor-text items-center gap-2 rounded-full has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40', s.text, s.icon, width, fallback[material], classes, props.className],
       }, () => [
-        h(GlassLayer, { material, tint, blur, swell: false, droplet: clearable ? out ? 'apart' : 'merged' : 'none', optics: glass.value }),
+        h(GlassLayer, { material, surface, tint, blur, swell: false, droplet: clearable ? out ? 'apart' : 'merged' : 'none', optics: glass.value }),
         adorn(slots.start?.() ?? props.start),
         h(Input, mergeProps(inputAttrs, {
           controller: field.value, value: value.value, defaultValue: props.defaultValue, disabled, readOnly,
@@ -216,12 +223,12 @@ export const GlassInput = defineComponent({
         })),
         adorn(slots.end?.() ?? props.end),
         clearable && [
-          h('span', { 'aria-hidden': true, class: ['-ml-2 shrink-0 transition-[width] duration-300', ease], style: { width: (out ? s.h * APART - s.pad / 2 : 0) + 'px' } }),
+          h('span', { 'aria-hidden': true, class: ['-ms-2 shrink-0 transition-[width] duration-300', ease], style: { width: (out ? s.h * APART - s.pad / 2 : 0) + 'px' } }),
           h('button', {
             type: 'button', 'data-glass-drop': '', 'aria-label': clearLabel, 'aria-hidden': !out || undefined,
             tabindex: out ? 0 : -1, onClick: clear, disabled: !out,
             style: { width: s.h + 'px', height: s.h + 'px' },
-            class: ['absolute top-1/2 -translate-y-1/2 grid cursor-pointer place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF]', material === 'clear' ? '-right-px' : 'right-0', !out && 'pointer-events-none'],
+            class: ['absolute top-1/2 -translate-y-1/2 grid cursor-pointer place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#3291FF]', material === 'clear' ? '-end-px' : 'end-0', !out && 'pointer-events-none'],
           }, [
             h('span', { 'aria-hidden': true, class: ['grid place-items-center transition-[opacity,scale,filter]', ease,
               out ? 'scale-100 opacity-70 blur-none delay-150 duration-300' : 'scale-[.4] opacity-0 blur-[6px] duration-150 motion-reduce:scale-100 motion-reduce:blur-none'] }, [

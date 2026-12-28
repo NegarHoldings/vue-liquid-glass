@@ -1,16 +1,19 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { posix, dirname } from 'node:path'
 import { preProcessFile } from 'typescript'
 import { catalog, pages } from '../src/docs/content.ts'
-import { archiveName, install, isPreview, previewInstall, sections } from '../src/docs/guides.ts'
+import { archiveName, sections } from '../src/docs/guides.ts'
 import { releases } from '../src/docs/changelog.ts'
-import { LOCALES, localizedPath, resourceURL, siteBase, siteURL } from '../src/site/i18n.ts'
+import { blocksOf } from '../src/docs/page-blocks.ts'
+import { installCommand, siteBase, siteURL } from '../src/site/i18n.ts'
 
 const baseURL = siteBase(process.env.NUXT_APP_BASE_URL)
-const previewDownload = isPreview && existsSync('public/' + archiveName)
+const download = existsSync('public/' + archiveName)
   ? '[' + archiveName + '](' + siteURL(baseURL, '/' + archiveName) + ')'
   : ''
-const { version, dependencies, peerDependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
+const { version, dependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
+// These folders hold only what this script writes: a component removed since leaves nothing behind.
+for (const folder of ['public/docs', 'public/r']) rmSync(folder, { recursive: true, force: true })
 const read = path => readFileSync(path, 'utf8')
 function output(path, body) {
   const filename = 'public' + path
@@ -20,7 +23,7 @@ function output(path, body) {
 const outputJSON = (path, data) => output('/r/' + path + '.json', JSON.stringify(data, null, 2))
 
 // Every source registry entry includes its transitive relative imports.
-function registryItem(slug, entries, description) {
+function registryItem(slug, entries, title, description) {
   const files = new Map()
   const deps = new Set()
   function visit(name) {
@@ -28,72 +31,74 @@ function registryItem(slug, entries, description) {
     if (files.has(name)) return
     const path = 'components/liquid-glass/' + name + '.ts'
     const content = read('src/' + path)
-    files.set(name, { path, target: path, type: 'registry:file', content })
+    // No target: the CLI then follows the project's own aliases, so Nuxt 4 gets app/components.
+    files.set(name, { path, type: 'registry:component', content })
     for (const { fileName: specifier } of preProcessFile(content, true, true).importedFiles) {
       if (specifier.startsWith('.')) visit(posix.join(posix.dirname(name), specifier.replace(/\.ts$/, '')))
-      else if (specifier === 'vue') deps.add('vue@' + peerDependencies.vue)
+      else if (specifier === 'vue') continue
       else if (specifier.startsWith('@ui-sdk/')) {
+        // Core and Vue come together, at the same exact version.
         for (const [dep, v] of Object.entries(dependencies)) deps.add(dep + '@' + v)
       } else throw new Error('Non-portable import in ' + name + ': ' + specifier)
     }
   }
   entries.forEach(visit)
-  const item = { name: slug, type: 'registry:block', description, dependencies: [...deps], files: [...files.values()], license: read('LICENSE') }
+  const item = { $schema: 'https://shadcn-vue.com/schema/registry-item.json', name: slug, type: 'registry:block', title, description, dependencies: [...deps], files: [...files.values()], license: read('LICENSE') }
   outputJSON(slug, item)
   return { name: slug, description, dependencies: item.dependencies, href: siteURL(baseURL, '/r/' + slug + '.json') }
 }
 
 const items = catalog.map(page => registryItem(page.slug,
-  page.slug === 'tabs' ? [page.entry, 'glass-counter'] : [page.entry], page.description.en))
-items.unshift(registryItem('liquid-glass', ['index'], 'Liquid Glass UI for Vue 3'))
+  page.slug === 'tabs' ? [page.entry, 'glass-counter'] : [page.entry], page.name, page.description.en))
+items.unshift(registryItem('liquid-glass', ['index'], 'Liquid Glass UI', 'Every component of Liquid Glass UI for Vue 3'))
 outputJSON('index', { name: 'nuxt-vue-liquid-glass', version, items })
 
 const code = (lang, source) => ['```' + lang, source.trimEnd(), '```'].join('\n')
 const demo = id => code('vue', read('src/docs/demos/' + id + '.vue'))
 const bullets = items => items.map(s => '- ' + s).join('\n')
-for (const l of LOCALES) {
-  const tr = l === 'tr'
-  const path = url => localizedPath(url, l)
-  const resource = url => resourceURL(baseURL, url, l)
-  const markdown = []
-  const links = []
-  for (const page of pages) {
-    const slug = page.slug
-    const component = catalog.find(p => p.slug === slug)
-    const out = ['# ' + page.title[l], page.description[l]]
-    if (component) {
-      const c = component
-      out.push('## ' + c.name, c.signature[l])
-      if (isPreview) out.push(previewInstall[l])
-      if (previewDownload) out.push(previewDownload)
-      out.push(code('sh', install),
-        code('ts', "import 'nuxt-vue-liquid-glass/style.css'"),
-        demo(c.hero), '## ' + (tr ? 'Kullanım' : 'When to use'), bullets(c.use.map(x => x[l])),
-        '## ' + (tr ? 'Alternatifler' : 'Alternatives'), bullets(c.avoid.map(x => x[l])))
-      for (const d of c.examples) out.push('## ' + (d.title?.[l] ?? d.id), demo(d.id))
-      out.push('## API')
-      for (const row of c.props) out.push('### ' + row.name + '\n\n`' + row.type + '`' +
-        (row.default ? ' (' + (tr ? 'varsayılan ' : 'default ') + row.default + ')' : '') + '\n\n' + row.description[l])
-      if (c.a11y) out.push('## ' + (tr ? 'Erişilebilirlik' : 'Accessibility'), c.a11y[l])
-      out.push('[JSON](' + resource('/r/' + slug + '.json') + ')')
-    } else {
-      for (const s of sections[slug]) {
-        out.push('## ' + s.title[l], s.body[l])
-        if (s.download && previewDownload) out.push(previewDownload)
-        if (s.code) out.push(code(s.file === 'Terminal' ? 'sh' : s.file.split('.').pop(), s.code))
-        if (s.href) out.push(resource(s.href))
-      }
-      if (slug === 'introduction') out.push(bullets(catalog.map(c => '[' + c.name + '](' + resource('/docs/' + c.slug + '.md') + ')')))
+const resource = url => siteURL(baseURL, url)
+const markdown = []
+const links = []
+for (const page of pages) {
+  const slug = page.slug
+  const component = catalog.find(p => p.slug === slug)
+  const out = ['# ' + page.title.en, page.description.en]
+  if (component) out.push('## ' + component.name, component.signature.en, demo(component.hero))
+  for (const block of blocksOf(component ?? page)) {
+    if (block.type === 'p') out.push(block.text.en)
+    else if (block.type === 'h') out.push('## ' + block.text.en)
+    else if (block.type === 'note') out.push('> ' + block.text.en)
+    else if (block.type === 'list') out.push(bullets(block.items.map(x => x.en)))
+    else if (block.type === 'code') out.push(code(block.title.split('.').pop(), block.code))
+    else if (block.type === 'demo') out.push('### ' + (block.title?.en ?? block.id), demo(block.id))
+    else if (block.type === 'index') out.push(bullets(catalog.map(c => '[' + c.name + '](' + resource('/docs/' + c.slug + '.md') + ')')))
+    else if (block.type === 'when') out.push('## When to use', bullets(component.use.map(x => x.en)),
+      '## Alternatives', bullets(component.avoid.map(x => x.en)))
+    else if (block.type === 'install') {
+      out.push('## Installation', code('sh', installCommand(slug)))
+    } else if (block.type === 'props') {
+      for (const row of component.props) out.push('### ' + row.name + '\n\n`' + row.type + '`' +
+        (row.default ? ' (default ' + row.default + ')' : '') + '\n\n' + row.description.en)
     }
-    const url = path('/docs/' + slug + '.md')
-    links.push('[' + (component?.name ?? page.title[l]) + '](' + siteURL(baseURL, url) + ') — ' + page.description[l])
-    const body = out.join('\n\n')
-    output(url, body)
-    markdown.push(body)
   }
-  const title = '# Liquid Glass UI · Vue 3 · Nuxt'
-  output(path('/llms.txt'), title + '\n\n' + bullets(links))
-  output(path('/llms-full.txt'), title + '\n\n' + markdown.join('\n\n---\n\n'))
-  output(path('/changelog.md'), releases.map(r => '# v' + r.version + '\n\n' + bullets(r.changes.map(change => change[l]))).join('\n\n'))
+  for (const s of sections[slug] ?? []) {
+    out.push('## ' + s.title.en)
+    if (s.body) out.push(s.body.en)
+    if (s.items) out.push(bullets(s.items.map(x => x.en)))
+    if (s.install) out.push(code('sh', installCommand(s.install)))
+    if (s.download && download) out.push(download)
+    if (s.code) out.push(code(s.file === 'terminal' ? 'sh' : s.file.split('.').pop(), s.code))
+    if (s.href) out.push(resource(s.href))
+  }
+  if (component) out.push('[JSON](' + resource('/r/' + slug + '.json') + ')')
+  const url = '/docs/' + slug + '.md'
+  links.push('[' + (component?.name ?? page.title.en) + '](' + siteURL(baseURL, url) + ') — ' + page.description.en)
+  const body = out.join('\n\n')
+  output(url, body)
+  markdown.push(body)
 }
-console.log('Generated ' + items.length + ' registry entries and ' + (LOCALES.length * pages.length) + ' Markdown pages.')
+const title = '# Liquid Glass UI · Vue 3 · Nuxt'
+output('/llms.txt', title + '\n\n' + bullets(links))
+output('/llms-full.txt', title + '\n\n' + markdown.join('\n\n---\n\n'))
+output('/changelog.md', releases.map(r => '# v' + r.version + (r.date ? ' (' + r.date + ')' : '') + '\n\n' + bullets(r.changes.map(change => change.en + (change.vue ? ' (Vue)' : '')))).join('\n\n'))
+console.log('Generated ' + items.length + ' registry entries and ' + pages.length + ' Markdown pages.')

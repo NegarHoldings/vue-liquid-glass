@@ -77,7 +77,8 @@ try {
   // A second trip reuses the same canvas bounds. Vue must not hide them as
   // v-model updates the selected radio, even with only the packaged stylesheet.
   const mailbox = page.getByRole('radiogroup', { name: 'Mailbox' })
-  const lens = mailbox.locator('canvas')
+  // The first canvas is the glass of the track, the last one the lens.
+  const lens = mailbox.locator('canvas').last()
   for (const name of ['Inbox', 'Sent']) {
     const tab = mailbox.getByRole('radio', { name })
     await tab.click()
@@ -97,11 +98,9 @@ try {
   await page.getByRole('button', { name: 'Show controls' }).click()
   const models = page.locator('#models')
   await page.getByRole('button', { name: 'Overview' }).click()
-  await expect(models).toHaveText('1 / false / overview')
-  await page.getByRole('button', { name: 'Next slide' }).click()
-  await expect(models).toHaveText('2 / false / overview')
-  await page.getByRole('button', { name: 'Start slide rotation' }).click()
-  await expect(models).toHaveText('2 / true / overview')
+  await expect(models).toHaveText('40 / overview')
+  await page.getByRole('slider', { name: 'Volume' }).press('ArrowRight')
+  await expect(models).toHaveText('41 / overview')
   await checkWorkspace(page)
   expect(errors).toEqual([])
   console.log(basename(archive), 'passed plain Vue', version('vue'), 'type, production build, WebGL2 and fallback checks.')

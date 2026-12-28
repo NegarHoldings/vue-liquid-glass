@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { AlarmClock, Moon, Sunrise } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { AlarmClockIcon, MoonIcon, SunriseIcon } from '@hugeicons/core-free-icons'
 import {
-  GlassPopover, GlassPopoverTrigger, GlassPopoverContent, GlassPopoverTitle,
-  GlassPopoverDescription, GlassPopoverClose,
-} from 'nuxt-vue-liquid-glass'
+  GlassPopover,
+  GlassPopoverTrigger,
+  GlassPopoverContent,
+  GlassPopoverTitle,
+  GlassPopoverDescription,
+  GlassPopoverClose,
+} from '@/components/liquid-glass/glass-popover'
 
 const reminder = ref('Remind me')
 const times = [
-  { label: 'In an hour', icon: AlarmClock },
-  { label: 'Tonight at 8', icon: Moon },
-  { label: 'Tomorrow morning', icon: Sunrise },
+  { label: 'In an hour', icon: AlarmClockIcon },
+  { label: 'Tonight at 8', icon: MoonIcon },
+  { label: 'Tomorrow morning', icon: SunriseIcon },
 ]
 
 // The grid makes the refraction visible against a plain background.
@@ -31,13 +36,13 @@ function fade(i: number) {
       </span>
     </div>
     <GlassPopover>
-      <GlassPopoverTrigger><AlarmClock /> {{ reminder }}</GlassPopoverTrigger>
+      <GlassPopoverTrigger><HugeiconsIcon :icon="AlarmClockIcon" /> {{ reminder }}</GlassPopoverTrigger>
       <GlassPopoverContent>
         <GlassPopoverTitle>Remind me</GlassPopoverTitle>
         <GlassPopoverDescription>We will send one notification, then leave you alone.</GlassPopoverDescription>
         <div class="flex flex-col gap-1.5">
           <GlassPopoverClose v-for="{ label, icon } in times" :key="label" class="justify-start px-4" @click="reminder = label">
-            <component :is="icon" /> {{ label }}
+            <HugeiconsIcon :icon="icon" /> {{ label }}
           </GlassPopoverClose>
         </div>
       </GlassPopoverContent>

@@ -1,47 +1,72 @@
 <script setup lang="ts">
+import { hydrateOnVisible } from 'vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArrowRight02Icon, ArrowUp02Icon, ClaudeIcon, Coffee02Icon } from '@hugeicons/core-free-icons'
 import { catalog, guides } from '../docs/content'
-import { localizedPath, LOCALES, REPO_URL, UPSTREAM_REPO_URL, type Locale } from './i18n'
+import { GITHUB_MARK, minorOf, REPO_URL } from './i18n'
 import SiteBrand from './SiteBrand.vue'
+import SupportedBy from './SupportedBy.vue'
+import { version } from '../../package.json'
 import { useSite } from './useSite'
-const { ui, path, doc, link, resource, locale } = useSite()
-const route = useRoute()
-const mounted = ref(false)
-onMounted(() => { mounted.value = true })
-const switchLanguage = (lang: Locale) => ({
-  path: localizedPath(path.value, lang),
-  query: route.query,
-  hash: mounted.value ? route.hash : '',
+
+const { ui, doc, link, resource, locale } = useSite()
+// The word is in the server's HTML. Its lens starts when the end of the page comes near.
+const FooterWordmark = defineAsyncComponent({
+  loader: () => import('./FooterWordmark.vue'),
+  hydrate: hydrateOnVisible({ rootMargin: '300px' }),
 })
+const toTop = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 </script>
 
 <template>
   <footer class="border-t border-rail">
-    <div class="frame divided grid grid-cols-2 gap-8 px-5 pt-14 pb-10 text-ui sm:px-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-      <div class="col-span-2 lg:col-span-1">
+    <div class="frame divided grid gap-x-10 gap-y-14 px-5 pt-16 pb-16 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)] lg:pt-20">
+      <div class="flex flex-col items-start">
         <SiteBrand footer />
-        <p class="mt-4 text-muted-foreground">{{ ui.hero.subtitle }}</p>
+        <p class="mt-5 max-w-[34ch] text-body text-pretty text-muted-foreground">{{ ui.hero.search }}</p>
+        <div class="mt-7 flex flex-wrap items-center gap-2">
+          <NuxtLink :to="doc('installation')" class="chrome-button bg-foreground px-4 text-background hover:bg-foreground/85">
+            {{ ui.footer.start }} <HugeiconsIcon :icon="ArrowRight02Icon" :size="15" />
+          </NuxtLink>
+          <a :href="REPO_URL" class="chrome-button border border-border px-4">
+            <svg viewBox="0 0 16 16" aria-hidden="true" class="size-3.5 fill-current"><path :d="GITHUB_MARK" /></svg> GitHub
+          </a>
+        </div>
       </div>
-      <nav v-for="(list, i) in [guides, catalog]" :key="i" class="flex flex-col gap-2">
-        <p class="pb-2 text-caption font-medium">{{ i === 0 ? ui.nav.docs : ui.nav.components }}</p>
-        <NuxtLink v-for="g in list" :key="g.slug" :to="doc(g.slug)" class="link">{{ g.title[locale] }}</NuxtLink>
-      </nav>
-      <nav class="flex flex-col gap-2">
-        <p class="pb-2 text-caption font-medium">{{ ui.docs.resources }}</p>
-        <NuxtLink :to="link('/changelog')" class="link">{{ ui.changelog.title }}</NuxtLink>
-        <a :href="resource('/llms.txt')" class="link">llms.txt</a>
-        <a :href="REPO_URL" class="link">{{ ui.nav.github }}</a>
-        <a :href="UPSTREAM_REPO_URL" class="link">{{ ui.nav.upstream }}</a>
-      </nav>
-    </div>
-    <div class="border-t border-rail">
-      <div class="frame divided flex flex-wrap items-center gap-5 px-5 py-5 text-caption text-faint sm:px-10">
-        <p class="mr-auto">MIT · {{ ui.portBy }} <a class="font-medium whitespace-nowrap text-foreground underline-offset-2 hover:underline" href="https://github.com/onurgultekin">Onur Gültekin</a></p>
-        <p class="font-mono">{{ ui.stack }}</p>
-        <nav :aria-label="ui.lang.label" class="flex rounded-full border border-border p-0.5">
-          <NuxtLink v-for="l in LOCALES" :key="l" :to="switchLanguage(l)" :hreflang="l" :lang="l"
-            class="press rounded-full px-2.5 py-1" active-class="bg-muted text-foreground">{{ ui.lang[l] }}</NuxtLink>
+      <div class="grid grid-cols-2 gap-x-8 gap-y-12 text-ui sm:grid-cols-[1fr_2.7fr_1fr]">
+        <nav :aria-label="ui.nav.docs" class="flex flex-col items-start gap-2.5">
+          <p class="pb-1.5 text-caption font-medium">{{ ui.nav.docs }}</p>
+          <NuxtLink v-for="g in guides" :key="g.slug" :to="doc(g.slug)" class="link">{{ g.title[locale] }}</NuxtLink>
+        </nav>
+        <nav :aria-label="ui.nav.components" class="order-last col-span-2 sm:order-none sm:col-span-1">
+          <p class="pb-4 text-caption font-medium">{{ ui.nav.components }}</p>
+          <div class="columns-2 gap-8 xl:columns-3">
+            <NuxtLink v-for="g in catalog" :key="g.slug" :to="doc(g.slug)" class="link mb-2.5 block w-fit break-inside-avoid">{{ g.title[locale] }}</NuxtLink>
+          </div>
+        </nav>
+        <nav :aria-label="ui.docs.resources" class="flex flex-col items-start gap-2.5">
+          <p class="pb-1.5 text-caption font-medium">{{ ui.docs.resources }}</p>
+          <NuxtLink :to="link('/changelog')" class="link flex items-center gap-2">{{ ui.changelog.title }} <span class="rounded-full border border-border px-1.5 font-mono text-micro leading-4">v{{ minorOf(version) }}</span></NuxtLink>
+          <a :href="resource('/llms.txt')" class="link">llms.txt</a>
         </nav>
       </div>
+    </div>
+    <div class="border-t border-rail">
+      <div class="frame divided flex items-center justify-between gap-4 max-[359px]:flex-wrap px-5 py-4 text-caption text-faint sm:px-10">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+          <p>
+            Ported by <a class="font-medium text-foreground underline-offset-2 hover:underline" href="https://github.com/RealMrHex">RealMrHex</a>
+            with <HugeiconsIcon :icon="Coffee02Icon" :size="15" role="img" aria-label="coffee" class="inline-block align-[-3px] text-[#a0673a] dark:text-[#c89468]" />
+            and <HugeiconsIcon :icon="ClaudeIcon" :size="15" role="img" aria-label="Claude" class="inline-block align-[-3px] text-[#d97757]" />
+            under MIT License
+          </p>
+          <SupportedBy />
+        </div>
+        <button type="button" class="link inline-flex shrink-0 items-center gap-1.5" @click="toTop"><HugeiconsIcon :icon="ArrowUp02Icon" :size="13" /> {{ ui.docs.backToTop }}</button>
+      </div>
+    </div>
+    <div class="border-t border-rail">
+      <div class="frame divided"><FooterWordmark /></div>
     </div>
   </footer>
 </template>

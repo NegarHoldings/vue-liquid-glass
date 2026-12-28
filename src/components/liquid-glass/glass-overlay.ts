@@ -2,10 +2,17 @@ import { cloneVNode, defineComponent, h, inject, mergeProps, provide, type Compo
 import type { GlassTempo } from './engine'
 import { elements, renderChild, type PartProps, type RenderPart } from './glass-parts'
 import { GlassPopupAnchor, GlassPopupContext, GlassPopupSurface, OVER_CENTER, OVER_EDGE, spellLabel, useGlassPopup, type GlassPopupFrom, type GlassPopupOpening } from './glass-popup'
+import type { GlassSurface } from './glass-surface'
 
 type Over = 'center' | 'edge'
 const overKey: InjectionKey<() => Over | undefined> = Symbol('GlassOverlayPlacement')
-export type OverlayOptions = { tempo?: GlassTempo; from?: GlassPopupFrom; over?: Over }
+export type OverlayOptions = {
+  tempo?: GlassTempo
+  from?: GlassPopupFrom
+  over?: Over
+  /** Which glass the control is made of: `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `hybrid`. */
+  surface?: GlassSurface
+}
 export type OverlayTriggerOptions = { asChild?: boolean }
 export const SURFACE = 'min-w-44 rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900'
 const PANEL = 'w-72 max-w-[calc(100vw-1rem)] rounded-[26px] p-4 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900'
@@ -31,11 +38,12 @@ export function overlayRoot<T extends Component>(name: string, part: T, opening:
       opening: options.over ? 'morph' : opening,
       from: options.from ?? (opening === 'morph' ? 'bottom' : 'top'),
       tempo: () => options.tempo,
+      surface: () => options.surface,
     })
     provide(GlassPopupContext, popup)
     provide(overKey, () => options.over)
     return () => h(part as Component, attrs, slots)
-  }, { name, inheritAttrs: false, props: ['tempo', 'from', 'over'] })
+  }, { name, inheritAttrs: false, props: ['tempo', 'from', 'over', 'surface'] })
 }
 
 export function overlayTrigger<T extends Component>(name: string, part: T, opening: GlassPopupOpening) {

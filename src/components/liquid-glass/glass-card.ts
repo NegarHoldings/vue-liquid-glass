@@ -2,22 +2,31 @@
 // https://github.com/bilalgursen/liquid-glass
 import { computed, defineComponent, h, type HTMLAttributes, type PropType } from 'vue'
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
+import { useGlassSurface, type GlassSurface } from './glass-surface'
 
 export type GlassCardProps = {
   /** Glass look. Default `clear`: frosts and bends what is behind. `tinted` takes the card's own background colour. */
   material?: GlassMaterial
-  /** Clear glass: how much tint covers the backdrop (0–1). Default: 0.85 of white on a light page, 0.62 of a dark grey on a dark one; yours applies to both. */
+  /** Which glass: the milky `frosted`; `clear`, sharp and bent at the rim; the kit's own `liquid`; or `hybrid`, frosted with a brighter rim whose light follows the pointer (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `frosted` (`liquid` where you tint or tune the glass yourself with `tint`, `blur` or `optics`). */
+  surface?: GlassSurface | 'clear'
+  /** `frosted`: how much of the material there is, from `clear` (0: more of what is behind shows through) to `tinted` (1: frostier, flatter). Default 0.5. */
+  tintAmount?: 'clear' | 'default' | 'tinted' | number
+  /** `frosted` and `clear`: coloured glass, in any CSS colour. Its opacity is how strongly it colours: `#0088ff40` a little, `#0088ffb3` a lot. */
+  tintColor?: string
+  /** `frosted` and `clear`: the glass answers what is behind it (busy, bright or flat), so your text stays readable. Default true. */
+  adaptive?: boolean
+  /** `liquid`: how much tint covers the backdrop (0–1). Default: 0.85 of white on a light page, 0.62 of a dark grey on a dark one; yours applies to both. */
   tint?: number
-  /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3). `0` shows it sharp. */
+  /** `liquid`: how much the backdrop is frosted, in px like CSS `blur()` (default 3). `0` shows it sharp. */
   blur?: number
   /** Repaint the backdrop every frame, for content that moves behind the card. It then draws while on screen. */
   live?: boolean
-  /** Fine-tuning of the glass: tint colour, a rim line, frost mix, bend, light and shadow. Merged over the card's own. */
+  /** `liquid`: fine-tuning of the glass: tint colour, a rim line, frost mix, bend, light and shadow. Merged over the card's own. */
   optics?: GlassOptics
   className?: string
 } & HTMLAttributes
 
-// The card's own glass: the rim pulls the backdrop towards the centre by 6.5% of the viewport,
+// The numbers of `frosted` and `clear` are in glass-surface.ts. Those of `liquid`: the rim pulls the backdrop towards the centre by 6.5% of the viewport,
 // fading as (1 − d / (0.7 × half))^12, so the bend stays close to the edge; then a 3 px frost over
 // the bent picture, 1.5 times as saturated, under an 85% white tint (62% of rgb(40 40 40) on a dark
 // page). Light glass draws no line at its edge. Dark glass has a white line at 45% just inside its
@@ -63,18 +72,28 @@ const fallback: Record<GlassMaterial, string> = {
   tinted: '',
 }
 
+const AMOUNT = { clear: 0, default: 0.5, tinted: 1 }
 
 export const GlassCard = defineComponent({
   name: 'GlassCard',
   props: {
     material: { type: String as PropType<GlassMaterial>, default: 'clear' },
     tint: Number,
-    blur: { type: Number, default: BLUR },
+    blur: Number,
+    surface: String as PropType<GlassSurface | 'clear'>,
+    tintAmount: { type: [String, Number] as PropType<GlassCardProps['tintAmount']>, default: 'default' },
+    tintColor: String,
+    adaptive: { type: Boolean, default: true },
     live: Boolean,
     optics: Object as PropType<GlassOptics>,
     className: { type: String, default: '' },
   },
   setup(props, { attrs, slots }) {
+    // (A tint, a frost or optics of yours are those of `liquid`.)
+    const around = useGlassSurface(
+      () => props.surface === 'clear' ? undefined : props.surface,
+      () => props.tint === undefined && props.blur === undefined && !props.optics ? 'frosted' : 'liquid',
+    )
     const glass = computed<GlassOptics>(() => {
       const { tint, optics } = props
       return {
@@ -92,7 +111,12 @@ export const GlassCard = defineComponent({
       }
     })
     return () => {
-      const { material, tint, blur, live, className } = props
+      const { material, tint, tintAmount, tintColor, adaptive, live, className } = props
+      const blur = props.blur ?? BLUR
+      const surface = props.surface === 'clear' ? props.surface : around.value
+      const look = { amount: typeof tintAmount === 'number' ? tintAmount : AMOUNT[tintAmount ?? 'default'], color: tintColor, adaptive }
+      // The `frosted` and `clear` faces cast their own shadow; a `hybrid` card has that face on a light page only, and is the kit's own card on a dark one.
+      const casts = (surface !== 'frosted' && surface !== 'clear') || material !== 'clear'
       const corners = /(^|\s)!?rounded-/.test(`${attrs.class ?? ''} ${className}`) ? '' : 'rounded-[28px]'
       return h('div', {
         'data-glass-host': '',
@@ -103,8 +127,12 @@ export const GlassCard = defineComponent({
           '--glass-card-blur': `${Math.max(0, blur)}px`,
         },
       }, [
-        h(GlassLayer, { material, tint: tint ?? TINT, blur, live, swell: false, optics: glass.value }),
-        h('span', { 'aria-hidden': true, class: 'pointer-events-none absolute inset-0 rounded-[inherit]', style: { zIndex: -2, boxShadow: SHADOW } }),
+        h(GlassLayer, { material, surface, darkSurface: surface === 'hybrid' ? 'liquid' : undefined, look, tint: tint ?? TINT, blur, live, swell: false, optics: glass.value }),
+        casts && h('span', {
+          'aria-hidden': true,
+          class: ['pointer-events-none absolute inset-0 rounded-[inherit]', surface === 'hybrid' && material === 'clear' && 'hidden dark:block [[data-glass-tone=dark]>&]:block [[data-glass-tone=light]>&]:hidden'],
+          style: { zIndex: -2, boxShadow: SHADOW },
+        }),
         slots.default?.(),
       ])
     }

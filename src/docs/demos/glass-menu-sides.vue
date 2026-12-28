@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from '@lucide/vue'
-import { GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuTrigger } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon } from '@hugeicons/core-free-icons'
+import { GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
 
 const sides = [
-  { side: 'top', label: 'Open above', icon: ArrowUp, place: 'col-start-2 row-start-1' },
-  { side: 'left', label: 'Open to the left', icon: ArrowLeft, place: 'col-start-1 row-start-2' },
-  { side: 'right', label: 'Open to the right', icon: ArrowRight, place: 'col-start-3 row-start-2' },
-  { side: 'bottom', label: 'Open below', icon: ArrowDown, place: 'col-start-2 row-start-3' },
+  { side: 'top', label: 'Open above', icon: ArrowUp02Icon, place: 'col-start-2 row-start-1' },
+  { side: 'left', label: 'Open to the left', icon: ArrowLeft02Icon, place: 'col-start-1 row-start-2' },
+  { side: 'right', label: 'Open to the right', icon: ArrowRight02Icon, place: 'col-start-3 row-start-2' },
+  { side: 'bottom', label: 'Open below', icon: ArrowDown02Icon, place: 'col-start-2 row-start-3' },
 ] as const
 
 // The grid makes the refraction visible against a plain background.
@@ -29,7 +30,7 @@ function fade(i: number) {
     <div class="grid grid-cols-3 grid-rows-3 gap-2">
       <div v-for="{ side, label, icon, place } in sides" :key="side" :class="place">
         <GlassMenu>
-          <GlassMenuTrigger :aria-label="label" class="w-12 px-0"><component :is="icon" /></GlassMenuTrigger>
+          <GlassMenuTrigger :aria-label="label" class="w-12 px-0"><HugeiconsIcon :icon="icon" /></GlassMenuTrigger>
           <GlassMenuContent :side="side" align="center">
             <GlassMenuItem>Rename</GlassMenuItem>
             <GlassMenuItem>Duplicate</GlassMenuItem>

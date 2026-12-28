@@ -1,10 +1,13 @@
 // Vue port of Liquid Glass UI by Bilal Abdullah Gürşen (MIT)
 // https://github.com/bilalgursen/liquid-glass
 import {
-  Text, defineComponent, isVNode, h, nextTick, onBeforeUnmount, onMounted, ref, watch,
+  Text, defineComponent, isVNode, h, mergeProps, nextTick, onBeforeUnmount, onMounted, ref, watch,
   type ButtonHTMLAttributes, type CSSProperties, type PropType, type VNodeChild,
 } from 'vue'
+import { Button } from '@ui-sdk/vue/button'
+import { pieces, useRtl } from './glass-direction'
 import { GlassLayer, type GlassMaterial } from './glass-layer'
+import { DEFAULT_SURFACE, useSurfacePicker, type GlassSurface } from './glass-surface'
 import { sweepFrom, sweepPage, type SWEEP, type SweepFrom } from './glass-sweep'
 
 export type GlassActionState = 'idle' | 'pending' | 'success'
@@ -51,6 +54,8 @@ export type GlassActionButtonProps = {
    */
   sweep?: boolean | GlassActionSweep
   material?: GlassMaterial
+  /** Which glass (clear): `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `hybrid` (`liquid` where you tint it yourself). */
+  surface?: GlassSurface
   size?: 'sm' | 'md' | 'lg'
   /** Clear glass: how much tint covers the backdrop (0–1). */
   tint?: number
@@ -61,9 +66,9 @@ export type GlassActionButtonProps = {
 // (droplet + gap); merged, just the icon's slot (below). The difference is a spacer that springs
 // closed (a child, so the glass re-reading the host's colours never cuts its transition).
 const sizes = {
-  sm: { host: 'h-8 pl-4 text-[13px]', drop: 'size-8 [&_svg]:size-3.5', apart: 52, merged: 30, cap: 32 },
-  md: { host: 'h-10 pl-5 text-sm', drop: 'size-10 [&_svg]:size-4', apart: 65, merged: 36, cap: 40 },
-  lg: { host: 'h-12 pl-6 text-[15px]', drop: 'size-12 [&_svg]:size-[18px]', apart: 78, merged: 42, cap: 48 },
+  sm: { host: 'h-8 ps-4 text-[13px]', drop: 'size-8 [&_svg]:size-3.5', apart: 52, merged: 30, cap: 32 },
+  md: { host: 'h-10 ps-5 text-sm', drop: 'size-10 [&_svg]:size-4', apart: 65, merged: 36, cap: 40 },
+  lg: { host: 'h-12 ps-6 text-[15px]', drop: 'size-12 [&_svg]:size-[18px]', apart: 78, merged: 42, cap: 48 },
 }
 // Merged, the icon is no longer a droplet of its own: it sits by the label as an icon in a
 // button does. What is drawn of it ends 5/6 of the left padding from the edge (16 → 13,
@@ -104,7 +109,7 @@ const ease = 'duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transit
 const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': true } as const
 
 function arrow() {
-  return h('svg', { ...svg, 'stroke-width': 2 }, [h('path', { d: 'M4 12h14' }), h('path', { d: 'm11 5 7 7-7 7' })])
+  return h('svg', { ...svg, 'stroke-width': 2, class: 'rtl:-scale-x-100' }, [h('path', { d: 'M4 12h14' }), h('path', { d: 'm11 5 7 7-7 7' })])
 }
 function spinner() {
   return h('svg', { ...svg, 'stroke-width': 2.5, 'data-glass-spin': '' }, [h('path', { d: 'M21 12a9 9 0 1 1-6.22-8.56' })])
@@ -117,6 +122,7 @@ const node = null as unknown as PropType<VNodeChild>
 
 export const GlassActionButton = defineComponent({
   name: 'GlassActionButton',
+  inheritAttrs: false,
   props: {
     onAction: { type: Function as PropType<() => unknown>, required: true },
     onActionError: Function as PropType<(error: unknown) => void>,
@@ -128,21 +134,26 @@ export const GlassActionButton = defineComponent({
     icon: node,
     sweep: [Boolean, Object] as PropType<boolean | GlassActionSweep>,
     material: { type: String as PropType<GlassMaterial>, default: 'clear' },
+    surface: String as PropType<GlassSurface>,
     size: { type: String as PropType<keyof typeof sizes>, default: 'md' },
     tint: Number,
     disabled: Boolean,
     className: { type: String, default: '' },
     type: { type: String as PropType<ButtonHTMLAttributes['type']>, default: 'button' },
   },
-  setup(props, { slots }) {
+  setup(props, { attrs, slots }) {
+    const pick = useSurfacePicker()
     const state = ref<GlassActionState>('idle')
     const failed = ref(false)
     const touched = ref(false)
     const landed = ref(0)
     const labelWidth = ref<number>()
     const sizer = ref<HTMLSpanElement>()
+    const rtl = useRtl(sizer)
     let observer: ResizeObserver | undefined
     let runId = 0
+    /** Ends the wait UI SDK's Button was given for the running action. */
+    let release: (() => void) | undefined
     onMounted(() => {
       const el = sizer.value
       if (!el || typeof ResizeObserver === 'undefined') return
@@ -151,6 +162,7 @@ export const GlassActionButton = defineComponent({
     })
     onBeforeUnmount(() => {
       runId++
+      release?.()
       observer?.disconnect()
     })
     watch([state, () => props.resetAfter], ([now, delay], _, cleanup) => {
@@ -160,16 +172,24 @@ export const GlassActionButton = defineComponent({
     })
     watch(() => props.resetKey, () => {
       runId++
+      release?.()
       state.value = 'idle'
       failed.value = false
     })
 
-    const run = (event: MouseEvent) => {
-      if (state.value !== 'idle' || props.disabled) {
-        event.preventDefault()
-        return
-      }
-      const host = event.currentTarget as HTMLButtonElement
+    // UI SDK's Button waits on the promise this returns. It is not the action's own: with `sweep`
+    // the button stays pending until the page has turned, and a new `resetKey` ends the wait early.
+    const press = (event: MouseEvent) => {
+      // (Pending, the Button refuses the press itself; done, it is refused here, a form's submit too.)
+      if (state.value !== 'idle') return event.preventDefault()
+      const host = event.currentTarget as HTMLElement
+      return new Promise<void>((done) => {
+        release = done
+        run(host)
+      })
+    }
+
+    const run = (host: HTMLElement) => {
       const id = ++runId
       touched.value = true
       failed.value = false
@@ -180,11 +200,13 @@ export const GlassActionButton = defineComponent({
         if (id !== runId) return
         state.value = 'success'
         landed.value++
+        release?.()
       }
       const fail = (error: unknown) => {
         if (id !== runId) return
         state.value = 'idle'
         failed.value = true
+        release?.()
         props.onActionError?.(error)
       }
       const turn = props.sweep === true ? {} : props.sweep
@@ -204,6 +226,8 @@ export const GlassActionButton = defineComponent({
 
     return () => {
       const { material, tint, size, type, disabled, className } = props
+      // (A tint of yours is that of `liquid`.)
+      const surface = pick(props.surface, tint === undefined && !`${attrs.class ?? ''} ${className}`.includes('--glass-tint') ? DEFAULT_SURFACE : 'liquid')
       const s = sizes[size]
       const now = state.value
       const idle = slots.default?.()
@@ -213,34 +237,37 @@ export const GlassActionButton = defineComponent({
       const content = status ?? idle
       const label = Array.isArray(content) && content.length === 1 && isVNode(content[0]) && content[0].type === Text ? String(content[0].children) : content
       const spelled = typeof label === 'string'
-      const entrance = !touched.value ? 0 : spelled ? LETTER.duration + LETTER.gap * Math.max(0, Array.from(label).length - 1) : RISE
+      const letters = typeof label === 'string' ? pieces(label) : []
+      const entrance = !touched.value ? 0 : spelled ? LETTER.duration + LETTER.gap * Math.max(0, letters.length - 1) : RISE
       const swollen = Math.max(entrance, touched.value ? CHECK : 0) + SUCCESS_WAIT
       const swap = touched.value ? { 'data-glass-in': '' } : {}
-      return h('button', {
+      return h(Button, mergeProps({
         type, disabled, 'data-glass-host': '', 'data-glass-tempo': 'quick', 'data-state': now,
-        'aria-busy': now === 'pending', 'aria-disabled': now !== 'idle' || undefined,
-        onClick: run,
-        style: { paddingRight: `${s.merged}px` },
-        class: `inline-flex shrink-0 cursor-pointer items-center rounded-full font-semibold whitespace-nowrap outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default ${s.host} ${fallback[material]} ${className}`,
-      }, [
-        h(GlassLayer, { material, tint, droplet: now === 'idle' ? 'apart' : 'merged', pulse: landed.value, pulseHold: swollen }),
+        'aria-disabled': now !== 'idle' || undefined,
+        // The status at the end says it, in the button's own words.
+        pendingAnnouncement: '',
+        onClick: press,
+        style: { paddingInlineEnd: `${s.merged}px` },
+        class: `inline-flex shrink-0 cursor-pointer items-center rounded-full font-semibold whitespace-nowrap outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default data-disabled:cursor-not-allowed data-disabled:opacity-40 ${s.host} ${fallback[material]} ${className}`,
+      }, attrs), () => [
+        h(GlassLayer, { material, surface, tint, droplet: now === 'idle' ? 'apart' : 'merged', pulse: landed.value, pulseHold: swollen }),
         h('span', {
           'aria-hidden': true,
           class: `relative -m-4 box-content inline-flex overflow-hidden p-4 transition-[width] ${ease}`,
           style: { width: labelWidth.value === undefined ? undefined : `${labelWidth.value}px`, ...LABEL_MASK, ...BEND },
         }, [
           h('span', { ref: sizer, class: 'invisible absolute' }, [label]),
-          spelled ? h('span', { key: now }, Array.from(label, (char, i) => h('span', {
+          spelled ? h('span', { key: now, dir: 'auto' }, letters.map((char, i) => h('span', {
             'data-glass-letter': touched.value ? '' : undefined, style: { '--glass-c': i },
           }, char))) : h('span', { key: now, ...swap }, [label]),
         ]),
         h('span', { 'aria-hidden': true, class: `shrink-0 transition-[width] ${ease}`, style: { width: `${now === 'idle' ? s.apart - s.merged : 0}px` } }),
         now === 'idle' && h('span', {
-          'aria-hidden': true, 'data-glass-fallback': '', class: 'pointer-events-none absolute inset-y-2 w-px bg-current opacity-20', style: { right: `${s.cap}px` },
+          'aria-hidden': true, 'data-glass-fallback': '', class: 'pointer-events-none absolute inset-y-2 w-px bg-current opacity-20', style: { insetInlineEnd: `${s.cap}px` },
         }),
         h('span', {
-          'aria-hidden': true, 'data-glass-drop': '', class: `pointer-events-none absolute top-0 right-0 flex items-center justify-center transition-[translate] [&_svg]:shrink-0 ${ease} ${s.drop}`,
-          style: { ...BEND, translate: now === 'idle' ? undefined : `${-MERGED_SHIFT}px` },
+          'aria-hidden': true, 'data-glass-drop': '', class: `pointer-events-none absolute end-0 top-0 flex items-center justify-center transition-[translate] [&_svg]:shrink-0 ${ease} ${s.drop}`,
+          style: { ...BEND, translate: now === 'idle' ? undefined : `${rtl.value ? MERGED_SHIFT : -MERGED_SHIFT}px` },
         }, [
           h('span', { key: now, class: 'flex', ...swap }, [
             now === 'pending' ? spinner() : now === 'success' ? check() : slots.icon?.() ?? props.icon ?? arrow(),

@@ -190,8 +190,10 @@ class Reels {
     this.last = now
     let moving = false
     for (const reel of this.reels.values()) {
+      const was = reel.pos
       if (this.step(reel, dt)) moving = true
-      this.draw(reel)
+      // (A reel that has not moved is laid out as it is: whatever else moves one draws it there.)
+      if (reel.pos !== was) this.draw(reel)
     }
     if (moving) this.wake()
   }
@@ -220,8 +222,7 @@ class Reels {
       reel.wait -= dt
       return true
     }
-    if (this.reduced) {
-      if (reel.motion === 'wheel') reel.target = this.land(reel, reel.wheelTarget)
+    if (this.reduced && reel.motion !== 'wheel') {
       reel.pos = reel.target
       return this.rest(reel)
     }
@@ -237,10 +238,11 @@ class Reels {
     }
     if (reel.motion === 'wheel') {
       reel.wheelIdle += dt
-      if (reel.wheelIdle > 0.15) reel.wheelTarget = this.land(reel, reel.wheelTarget)
-      const moving = stepSpring(reel.spring, reel.wheelTarget, DATE_REEL.wheelSpring, dt)
-      reel.pos = reel.spring.x
-      if (!moving && reel.wheelIdle > 0.15) {
+      const idle = reel.wheelIdle > 0.15
+      if (idle) reel.wheelTarget = this.land(reel, reel.wheelTarget)
+      const moving = !this.reduced && stepSpring(reel.spring, reel.wheelTarget, DATE_REEL.wheelSpring, dt)
+      reel.pos = this.reduced ? this.land(reel, reel.wheelTarget) : reel.spring.x
+      if (!moving && idle) {
         reel.target = reel.wheelTarget
         return this.rest(reel)
       }
@@ -310,13 +312,19 @@ class Reels {
 
 /** The names of a type's entries in this locale. */
 function specOf(segment: DateInputSegmentData, locale: string | undefined, step: number, years: [number, number]): Spec {
+  // The digits of the locale (`fa`: ۱۴).
+  const digits = (minimumIntegerDigits: number) => {
+    const format = new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits })
+    return (v: number) => format.format(v)
+  }
   const { type } = segment
   if (type === 'month') {
-    const fmt = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
+    // (The value is a Gregorian date, also where the locale's own calendar is another.)
+    const fmt = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC', calendar: 'gregory' })
     const names = Array.from({ length: 12 }, (_, m) => fmt.format(Date.UTC(2001, m, 1)))
     return { type, min: 1, count: 12, step: 1, cyclic: true, label: (v) => names[v - 1] ?? '' }
   }
-  if (type === 'year') return { type, min: years[0], count: years[1] - years[0] + 1, step: 1, cyclic: false, label: String }
+  if (type === 'year') return { type, min: years[0], count: years[1] - years[0] + 1, step: 1, cyclic: false, label: digits(1) }
   if (type === 'dayPeriod') {
     const fmt = new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' })
     const name = (h: number) => fmt.formatToParts(Date.UTC(2001, 0, 1, h)).find((p) => p.type === 'dayPeriod')?.value ?? (h < 12 ? 'AM' : 'PM')
@@ -331,7 +339,7 @@ function specOf(segment: DateInputSegmentData, locale: string | undefined, step:
     count: Math.floor((segment.max - segment.min) / s) + 1,
     step: s,
     cyclic: true,
-    label: (v) => (twoDigits ? pad2(v) : String(v)),
+    label: digits(twoDigits ? 2 : 1),
   }
 }
 
@@ -339,6 +347,13 @@ function specOf(segment: DateInputSegmentData, locale: string | undefined, step:
 const height = 2 * DATE_REEL.radius * DATE_REEL.row
 const band = { top: (height - DATE_REEL.row) / 2 + 'px', height: DATE_REEL.row + 'px' }
 type Segments = { segments: DateInputSegmentData[]; disabled: boolean; readOnly: boolean }
+
+/** Writes what differs from what the element says. */
+function say(el: Element, name: string, now: string | null) {
+  if (el.getAttribute(name) === now) return
+  if (now === null) el.removeAttribute(name)
+  else el.setAttribute(name, now)
+}
 
 export const GlassDateReel = defineComponent((props: GlassDateReelProps, { attrs }) => {
   const reels = new Reels()
@@ -357,9 +372,21 @@ export const GlassDateReel = defineComponent((props: GlassDateReelProps, { attrs
     return [Number(props.min?.slice(0, 4)) || year - 100, Number(props.max?.slice(0, 4)) || year + 20]
   })
   let segments: DateInputSegmentData[] = []
+  let invalid = false
   reels.commit = (type, value) => {
     ctl.value.setValue(compose(segments, mode.value, { [type]: value }))
   }
+
+  // A page can be built on one day and opened on another. Vue keeps the attributes it finds there, so whether the date is
+  // allowed is put right (what each reel says of itself: ReelColumn). The inputs tell: a Field can mark the root as well.
+  onMounted(() => {
+    const field = root.value?.firstElementChild
+    if (!field || invalid === !!field.querySelector('[aria-invalid]')) return
+    for (const el of [field, ...field.querySelectorAll('[data-type]')]) {
+      el.toggleAttribute('data-invalid', invalid)
+      if (el.tagName === 'INPUT') say(el, 'aria-invalid', invalid ? 'true' : null)
+    }
+  })
 
   let stop: (() => void) | undefined
   onMounted(() => {
@@ -420,8 +447,9 @@ export const GlassDateReel = defineComponent((props: GlassDateReelProps, { attrs
         defaultValue: start.value,
         ...(time ? {} : { granularity: mode.value === 'date' ? 'day' : 'minute', unavailable: props.unavailable }),
       }, {
-        default: ({ state }: { state: Segments }) => {
+        default: ({ state }: { state: Segments & { invalid: boolean } }) => {
           segments = state.segments
+          invalid = state.invalid
           return h(ReelRow, {
             segments, reels, disabled: state.disabled, readOnly: state.readOnly, mode: mode.value, locale: locale.value,
             step: step.value, years: years.value, ctl: ctl.value, playing: intro.value === 'play',
@@ -445,6 +473,19 @@ type RowOptions = Segments & {
   playing: boolean
 }
 const rowOptions = ['reels', 'locale', 'step', 'years', 'mode', 'ctl', 'playing', 'disabled', 'readOnly'] as const
+
+const CLOCK = ['hour', 'minute', 'second']
+/** The reels in groups: those of the clock, next to each other, and the others. */
+function runsOf(segments: DateInputSegmentData[]) {
+  const runs: { clock: boolean; from: number; segments: DateInputSegmentData[] }[] = []
+  segments.forEach((segment, i) => {
+    const clock = CLOCK.includes(segment.type)
+    const last = runs[runs.length - 1]
+    if (last && last.clock === clock) last.segments.push(segment)
+    else runs.push({ clock, from: i, segments: [segment] })
+  })
+  return runs
+}
 
 const ReelRow = defineComponent((props: RowOptions) => {
   const reels = props.reels
@@ -477,7 +518,11 @@ const ReelRow = defineComponent((props: RowOptions) => {
     const { segments, ...shared } = props
     return [
       h('div', { 'aria-hidden': true, class: 'pointer-events-none absolute inset-x-0 z-[1] rounded-xl bg-black/[0.05] dark:bg-white/[0.1]', style: band }),
-      segments.filter(s => s.editable).map((segment, order) => h(ReelColumn, { ...shared, key: segment.type, segment, order })),
+      // Hours and minutes read left to right everywhere (10:30), also between a date and a day period that do not.
+      runsOf(segments.filter(s => s.editable)).map(({ clock, from, segments: run }) => {
+        const columns = run.map((segment, i) => h(ReelColumn, { ...shared, key: segment.type, segment, order: from + i }))
+        return clock ? h('div', { key: 'clock', dir: 'ltr', class: 'flex' }, columns) : columns
+      }),
       segments.filter(s => !s.editable).map(segment => h(props.mode === 'time' ? TimeInputSegment : DateInputSegment, { key: segment.key, segment, class: 'hidden' })),
     ]
   }
@@ -541,6 +586,16 @@ const ReelColumn = defineComponent((props: ColumnOptions) => {
     reels.draw(reel)
   }
   onMounted(sync)
+  // Built on one day and opened on another, the reel would be read out as the day the page was built (Vue keeps the
+  // attributes it finds there): they are set to what it shows.
+  onMounted(() => {
+    const { segment } = props
+    const input = el.value?.querySelector('input')
+    if (!input || segment.value === null) return
+    say(input, 'aria-valuenow', String(segment.value))
+    say(input, 'aria-valuemax', String(segment.max))
+    say(input, 'aria-valuetext', segment.text)
+  })
   onUpdated(sync)
   onBeforeUnmount(() => reels.reels.delete(props.segment.type))
 
@@ -705,7 +760,7 @@ const ReelColumn = defineComponent((props: ColumnOptions) => {
       style: { height: height + 'px', '--reel-i': order },
     }, [
       h('span', { 'aria-hidden': true, class: 'invisible grid font-medium', style: { height: band.height, lineHeight: band.height, marginTop: band.top } },
-        labels.value.map((text, key) => h('span', { key, class: 'col-start-1 row-start-1 whitespace-nowrap' }, text))),
+        labels.value.map((text, key) => h('span', { key, class: 'col-start-1 row-start-1 whitespace-nowrap', 'data-allow-mismatch': 'text' }, text))),
       h('span', {
         ref: drum, 'aria-hidden': true, 'data-reel-drum': '',
         class: 'pointer-events-none absolute inset-x-2 inset-y-0 z-0 text-neutral-500 in-data-reel-intro:opacity-0 dark:text-neutral-400',

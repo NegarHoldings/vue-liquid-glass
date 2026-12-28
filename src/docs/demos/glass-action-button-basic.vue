@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RotateCcw } from '@lucide/vue'
-import { GlassActionButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { RotateCcwIcon } from '@hugeicons/core-free-icons'
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -29,7 +30,7 @@ const run = ref(0)
       @click="run++"
       class="flex cursor-pointer items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
     >
-      <RotateCcw class="size-3.5" />
+      <HugeiconsIcon :icon="RotateCcwIcon" class="size-3.5" />
       Start over
     </button>
   </div>

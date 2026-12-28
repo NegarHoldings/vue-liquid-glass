@@ -54,13 +54,7 @@ try {
   const html = await response.text()
   expect(html).toContain('data-glass-host')
   expect(html).toContain('0 / Home / low / false / 09:00 / false')
-  for (const marker of [
-    'data-glass-navbar', 'data-glass-dock', 'role="progressbar"', 'Sync your files', 'Settings', 'data-fab-trigger',
-    'data-glass-island="music"', 'data-glass-media-player', 'First take', 'data-glass-magnifier',
-    'data-glass-toolbar-target="clip"', 'data-glass-pull="idle"', 'data-glass-number-pad="decimal"',
-  ]) {
-    expect(html).toContain(marker)
-  }
+  for (const marker of ['role="tablist"', 'Keep in sync', 'Files panel']) expect(html).toContain(marker)
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   const page = await browser.newPage({ reducedMotion: 'reduce', hasTouch: true })
   const errors = []

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h } from 'vue'
-import { ArrowRight, Play } from '@lucide/vue'
-import { GlassButton } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { ArrowRight02Icon, PlayIcon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 </script>
 
 <template>
@@ -18,8 +19,8 @@ import { GlassButton } from 'nuxt-vue-liquid-glass'
     <p class="text-xs font-semibold tracking-[0.18em] text-white/70">TROMSØ · WINTER SEASON</p>
     <h3 class="mt-2 max-w-sm text-4xl leading-[1.05] font-semibold tracking-tight text-white">Chase the northern lights</h3>
     <div class="mt-6 flex flex-wrap gap-3">
-      <GlassButton size="lg" :tint="0.35" :icon="h(ArrowRight)">Plan the trip</GlassButton>
-      <GlassButton size="lg" :tint="0.15" :icon="h(Play)" icon-position="start">Watch the film</GlassButton>
+      <GlassButton size="lg" :tint="0.35" :icon="h(HugeiconsIcon, { icon: ArrowRight02Icon })">Plan the trip</GlassButton>
+      <GlassButton size="lg" :tint="0.15" :icon="h(HugeiconsIcon, { icon: PlayIcon })" icon-position="start">Watch the film</GlassButton>
     </div>
   </div>
 </template>

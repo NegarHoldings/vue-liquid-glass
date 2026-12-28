@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
-import { FilePen, X } from '@lucide/vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Cancel01Icon, FileEditIcon } from '@hugeicons/core-free-icons'
 import {
-  createAlertDialogController, GlassButton, GlassDialog, GlassDialogClose,
-  GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle,
-} from 'nuxt-vue-liquid-glass'
+  createAlertDialogController,
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 
 const close = createAlertDialogController()
 const result = ref('')
@@ -31,10 +38,10 @@ function fade(i: number) {
         <span class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10" />
       </span>
     </div>
-    <GlassButton v-if="result" size="lg" :icon="h(FilePen)" icon-position="start" @click="result = ''">
+    <GlassButton v-if="result" size="lg" :icon="h(HugeiconsIcon, { icon: FileEditIcon })" icon-position="start" @click="result = ''">
       {{ result }}
     </GlassButton>
-    <GlassButton v-else size="lg" :icon="h(X)" icon-position="start" @click="void ask()">
+    <GlassButton v-else size="lg" :icon="h(HugeiconsIcon, { icon: Cancel01Icon })" icon-position="start" @click="void ask()">
       Close Draft
     </GlassButton>
     <GlassDialog alert :controller="close">

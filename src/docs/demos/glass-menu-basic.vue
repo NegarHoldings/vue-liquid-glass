@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import { Ellipsis, Heart, Share2, Download, FolderInput, Trash2 } from '@lucide/vue'
-import { GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuTrigger, GlassMenuSub, GlassMenuSubTrigger, GlassMenuSubContent, GlassMenuSeparator } from 'nuxt-vue-liquid-glass'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { Delete02Icon, Download01Icon, EllipsisIcon, FolderInputIcon, HeartIcon, Share08Icon } from '@hugeicons/core-free-icons'
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuItem,
+  GlassMenuTrigger,
+  GlassMenuSub,
+  GlassMenuSubTrigger,
+  GlassMenuSubContent,
+  GlassMenuSeparator,
+} from '@/components/liquid-glass/glass-menu'
 
 // The grid makes the refraction visible against a plain background.
 const rows = 9
@@ -20,13 +30,13 @@ function fade(i: number) {
       </span>
     </div>
     <GlassMenu>
-      <GlassMenuTrigger aria-label="More" class="w-12 px-0"><Ellipsis /></GlassMenuTrigger>
+      <GlassMenuTrigger aria-label="More" class="w-12 px-0"><HugeiconsIcon :icon="EllipsisIcon" /></GlassMenuTrigger>
       <GlassMenuContent align="center">
-        <GlassMenuItem><Heart /> Save to library</GlassMenuItem>
-        <GlassMenuItem><Share2 /> Share</GlassMenuItem>
-        <GlassMenuItem><Download /> Download</GlassMenuItem>
+        <GlassMenuItem><HugeiconsIcon :icon="HeartIcon" /> Save to library</GlassMenuItem>
+        <GlassMenuItem><HugeiconsIcon :icon="Share08Icon" /> Share</GlassMenuItem>
+        <GlassMenuItem><HugeiconsIcon :icon="Download01Icon" /> Download</GlassMenuItem>
         <GlassMenuSub>
-          <GlassMenuSubTrigger><FolderInput /> Move to</GlassMenuSubTrigger>
+          <GlassMenuSubTrigger><HugeiconsIcon :icon="FolderInputIcon" /> Move to</GlassMenuSubTrigger>
           <GlassMenuSubContent>
             <GlassMenuItem>Favourites</GlassMenuItem>
             <GlassMenuItem>Archive</GlassMenuItem>
@@ -34,7 +44,7 @@ function fade(i: number) {
           </GlassMenuSubContent>
         </GlassMenuSub>
         <GlassMenuSeparator />
-        <GlassMenuItem destructive><Trash2 /> Delete</GlassMenuItem>
+        <GlassMenuItem destructive><HugeiconsIcon :icon="Delete02Icon" /> Delete</GlassMenuItem>
       </GlassMenuContent>
     </GlassMenu>
   </div>

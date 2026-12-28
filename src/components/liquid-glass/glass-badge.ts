@@ -37,6 +37,7 @@ export const GlassBadge = defineComponent({
     const labelRef = ref<HTMLSpanElement>()
     watch([canvasRef, labelRef, () => props.dotColor, () => props.speed, () => props.tint], (_, __, cleanup) => {
       const { dotColor, speed, tint } = props
+      let rtl = false
       const canvas = canvasRef.value
       const host = canvas?.parentElement
       const ctx = canvas?.getContext('2d')
@@ -68,6 +69,7 @@ export const GlassBadge = defineComponent({
         if (had) host.dataset.glassReady = ''
         paint = rgbCss([p[0], p[1], p[2]])
         ink = st.color
+        rtl = st.direction === 'rtl'
         dot = dotColor ?? st.color
         font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`
         snap.stale = true
@@ -155,6 +157,7 @@ export const GlassBadge = defineComponent({
                 back.fillRect(-padX, -padTop, w + 2 * padX, h + padTop + padBottom)
                 back.globalAlpha = 1
                 back.font = font
+                back.direction = rtl ? 'rtl' : 'ltr'
                 back.textBaseline = 'middle'
                 back.fillStyle = ink
                 const mid = h / 2 + 0.5
@@ -165,7 +168,9 @@ export const GlassBadge = defineComponent({
                 }
                 const tw = back.measureText(labelRef.value?.textContent ?? '').width + 12
                 back.textAlign = 'left'
-                for (let x = -((offset % 1) * tw) - tw; x < w + tw; x += tw) {
+                // The text comes in from the side it is read towards.
+                const gone = (rtl ? 1 - (offset % 1) : offset % 1) * tw
+                for (let x = -gone - tw; x < w + tw; x += tw) {
                   back.fillStyle = ink
                   back.fillText(labelRef.value?.textContent ?? '', x + 6, mid)
                   back.fillStyle = dot
@@ -211,8 +216,9 @@ export const GlassBadge = defineComponent({
         view.dirty = true
         engine.wake()
       }
-      const io = new IntersectionObserver(([entry]) => {
-        view.visible = entry.isIntersecting
+      const io = new IntersectionObserver((entries) => {
+        // One call can carry several changes, oldest first: the last one is where the glass is now.
+        view.visible = entries[entries.length - 1].isIntersecting
         dirty()
       })
       io.observe(host)
@@ -230,6 +236,7 @@ export const GlassBadge = defineComponent({
       parent?.addEventListener('pointerleave', leave)
       const text = new MutationObserver(dirty)
       if (labelRef.value) text.observe(labelRef.value, { characterData: true, childList: true, subtree: true })
+      view.parts = []
       engine.add(view)
       cleanup(() => {
         engine.remove(view)

@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
+// The tests also cover the examples the public pages leave out (src/docs/page-blocks.ts).
+process.env.DOCS_ALL ??= '1'
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3427'
 export default defineConfig({
   testDir: 'tests',

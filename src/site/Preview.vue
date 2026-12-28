@@ -45,7 +45,7 @@ function switchTab(event: KeyboardEvent) {
 <template>
   <div v-if="tile" ref="stage" :data-demo="id" class="tile-stage flex w-full flex-1 items-center justify-center pt-16 pb-2 sm:pt-24 sm:pb-6"
     :class="id === 'glass-button-clear' ? 'min-h-[360px] px-5 sm:min-h-[520px] sm:px-6' :
-      id === 'glass-carousel-basic' ? 'min-h-[320px] sm:min-h-[460px]' : 'min-h-[280px] px-5 sm:min-h-[420px] sm:px-6'">
+      'min-h-[280px] px-5 sm:min-h-[420px] sm:px-6'">
     <component :is="demo.component" v-if="visible" />
   </div>
   <div v-else class="min-w-0 overflow-hidden rounded-2xl border border-border bg-background">

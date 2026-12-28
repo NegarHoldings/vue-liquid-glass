@@ -3,7 +3,9 @@ import { cloneVNode, computed, defineComponent, h, isVNode, ref, shallowRef, wat
 import type { RenderPart } from './glass-parts'
 
 import { getGlassEngine, stepSpring, type GlassTempo, type Spring } from './engine'
+import { isRtl } from './glass-direction'
 import { GlassLayer, useGlassStyles, useGlassTempo, type GlassMaterial, type GlassOptics } from './glass-layer'
+import { DEFAULT_SURFACE, useGlassSurface, type GlassSurface } from './glass-surface'
 
 // A layer icon can appear in the droplet, completion, filters and several results at once.
 // Give each location a distinct VNode so that a later mount cannot move an existing SVG.
@@ -64,6 +66,8 @@ export type GlassSearchProps = {
   limit?: number
   /** Glass look. Default `clear`: frosts and bends what is behind. `tinted` takes the field's own `bg-*` class. */
   material?: GlassMaterial
+  /** Which glass (clear): `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.ts). Default: the nearest GlassSurfaceProvider's, else `hybrid` (`liquid` where you tint or tune the glass yourself). */
+  surface?: GlassSurface
   /** Clear glass: how much tint covers the backdrop (0–1, default 0.74). */
   tint?: number
   /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3.5). */
@@ -197,7 +201,7 @@ function rank(item: GlassSearchItem, typed: string) {
 type Row = { key: string; item: GlassSearchItem; layer: GlassSearchLayer; score: number }
 
 
-const CHIP = 'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 pr-2.5 pl-2 text-[13px] font-medium whitespace-nowrap outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0'
+const CHIP = 'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 ps-2 pe-2.5 text-[13px] font-medium whitespace-nowrap outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0'
 const rowClass = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2.5 py-1.5 outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-current/10 data-[pending]:opacity-60'
 
 export const GlassSearch = defineComponent({
@@ -212,8 +216,9 @@ export const GlassSearch = defineComponent({
     arrive: Boolean, empty: null as unknown as PropType<VNodeChild>,
     limit: { type: Number, default: 50 },
     material: { type: String as PropType<GlassMaterial>, default: 'clear' },
-    tint: { type: Number, default: 0.74 },
-    blur: { type: Number, default: 3.5 },
+    surface: String as PropType<GlassSurface>,
+    tint: Number,
+    blur: Number,
     optics: Object as PropType<GlassOptics>,
     tempo: String as PropType<GlassTempo>, className: String,
   },
@@ -223,6 +228,8 @@ export const GlassSearch = defineComponent({
     const { gap: GAP, bodyMin: BODY_MIN, meltMs: MELT_MS } = SEARCH
     const tempo = useGlassTempo(() => props.tempo)
     const timing = computed(() => tempo.value === 'quick' ? SEARCH_QUICK : SEARCH)
+    // (A tint, a frost or optics of yours are those of `liquid`.)
+    const made = useGlassSurface(() => props.surface, () => props.tint === undefined && props.blur === undefined && !props.optics ? DEFAULT_SURFACE : 'liquid')
     const glass = computed(() => ({ ...OPTICS, ...props.optics, dark: { ...OPTICS.dark, ...props.optics?.dark } }))
     const controller = createCommandController()
     expose({ focus: () => controller.focus(), controller })
@@ -230,13 +237,17 @@ export const GlassSearch = defineComponent({
     const layer = ref<string | null>(props.layer === undefined ? props.defaultLayer ?? null : props.layer)
     watch(() => props.query ?? props.modelValue, next => { if (next !== undefined) text.value = next })
     watch(() => props.layer, next => { if (next !== undefined) layer.value = next })
+    /** Counts what the person did to the field: an action that settles later empties only the field it was run from. */
+    let revision = 0
     const pick = (next: string | null) => {
+      revision++
       layer.value = next
       emit('update:layer', next)
       emit('layerChange', next)
       controller.focus()
     }
     const type = (next: string) => {
+      revision++
       text.value = next
       emit('update:query', next)
       emit('update:modelValue', next)
@@ -412,7 +423,7 @@ export const GlassSearch = defineComponent({
       const { query, chosen, completion, top } = results.value
       const input = e.currentTarget as HTMLInputElement
       const atEnd = input.selectionStart === query.length && input.selectionEnd === query.length
-      if (completion && top && ((e.key === 'Tab' && !e.shiftKey) || (e.key === 'ArrowRight' && atEnd))) {
+      if (completion && top && ((e.key === 'Tab' && !e.shiftKey) || (e.key === (isRtl(input) ? 'ArrowLeft' : 'ArrowRight') && atEnd))) {
         e.preventDefault()
         type(top.item.label)
       } else if (e.key === 'Backspace' && !query && chosen) {
@@ -435,9 +446,9 @@ export const GlassSearch = defineComponent({
     const onAction = (value: string) => {
       const row = matches.value.rows.find(r => r.key === value)
       if (!row) return
-      const query = text.value
+      const selected = ++revision
       const result = props.onAction?.(row.item, row.layer)
-      Promise.resolve(result).then(() => { if (text.value === query) type('') }, () => {})
+      Promise.resolve(result).then(() => { if (selected === revision) type('') }, () => {})
       return result
     }
     const line = (row: Row, root: boolean) => slots.item?.(row) ?? [
@@ -446,7 +457,7 @@ export const GlassSearch = defineComponent({
         h('span', { class: 'block truncate text-[15px] leading-5 font-medium' }, row.item.label),
         row.item.description && h('span', { class: 'block truncate text-xs leading-4 opacity-60' }, row.item.description),
       ]),
-      root && h('span', { class: 'shrink-0 pr-1 text-xs opacity-50' }, row.layer.label),
+      root && h('span', { class: 'shrink-0 pe-1 text-xs opacity-50' }, row.layer.label),
     ]
     const searchField = () => {
       const { query, chosen, completion, top } = results.value
@@ -454,8 +465,8 @@ export const GlassSearch = defineComponent({
       const apart = separated.value, time = timing.value
       const room = drops.value.length * (HEIGHT + GAP)
       return h('div', {
-        class: 'flex h-12 items-center gap-2.5 pl-4 transition-[padding] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
-        style: { paddingRight: (apart ? room + 8 : 14) + 'px', transitionDuration: (apart ? time.rowMs : time.rowBackMs) + 'ms' },
+        class: 'flex h-12 items-center gap-2.5 ps-4 transition-[padding] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
+        style: { paddingInlineEnd: (apart ? room + 8 : 14) + 'px', transitionDuration: (apart ? time.rowMs : time.rowBackMs) + 'ms' },
       }, [
         h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': true, class: 'size-[18px] shrink-0 opacity-60' }, [
           h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-3.5-3.5' }),
@@ -474,7 +485,7 @@ export const GlassSearch = defineComponent({
             !query && (flow.value ? h('span', {
               'data-glass-marquee': '', class: 'flex w-max',
               style: { '--glass-marquee-duration': ((flow.value + SEARCH.flowGap) / Math.max(1, SEARCH.flowSpeed)).toFixed(2) + 's' },
-            }, [0, 1].map(key => h('span', { key, style: { paddingRight: SEARCH.flowGap + 'px' } }, placeholder))) : placeholder),
+            }, [0, 1].map(key => h('span', { key, style: { paddingInlineEnd: SEARCH.flowGap + 'px' } }, placeholder))) : placeholder),
           ]),
           completion && h('span', { 'aria-hidden': true, class: 'pointer-events-none absolute inset-0 flex items-center overflow-hidden font-medium whitespace-pre' }, [
             h('span', { class: 'invisible' }, query),
@@ -492,7 +503,7 @@ export const GlassSearch = defineComponent({
       const visible = open || leaving.value
       const rows = results.value.rows
       return h('div', { ref: body }, [
-        visible && h('div', { 'aria-hidden': true, class: 'mx-4 h-px bg-current/10' }),
+        visible && h('div', { 'aria-hidden': true, class: ['mx-4 h-px bg-current/10 transition-opacity duration-200 ease-out', open ? 'opacity-100' : 'opacity-0'] }),
         visible && shown.chips.length > 1 && h('div', { class: 'flex gap-1.5 overflow-x-auto px-3 pt-2.5 [scrollbar-width:none]' },
           shown.chips.map(l => h('button', {
             key: l.value, type: 'button', 'data-glass-pick': '', 'aria-pressed': false, tabindex: open ? 0 : -1,
@@ -514,8 +525,8 @@ export const GlassSearch = defineComponent({
       return drops.value.map((l, i) => h('button', {
         key: l.value, type: 'button', 'data-glass-drop': '', 'aria-label': l.label, title: l.label,
         'aria-pressed': false, 'aria-hidden': !apart || undefined, tabindex: apart ? 0 : -1, onClick: () => pick(l.value),
-        style: { right: (drops.value.length - 1 - i) * (HEIGHT + GAP) + 'px', translate: 'var(--glass-drop-x, 0px) 0', scale: 'var(--glass-drop-size, 1)' },
-        class: ['absolute top-0 grid size-12 cursor-pointer place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-5', !apart && 'pointer-events-none [[data-glass-host]:not([data-glass-ready])_&]:opacity-0'],
+        style: { insetInlineEnd: (drops.value.length - 1 - i) * (HEIGHT + GAP) + 'px', translate: 'var(--glass-drop-x, 0px) 0', scale: 'var(--glass-drop-size, 1)' },
+        class: ['absolute top-0 grid size-12 cursor-pointer place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-5', !apart && 'pointer-events-none [[data-glass-host]:not([data-glass-ready])_&]:opacity-0'],
       }, [
         h('span', { 'aria-hidden': true, 'data-glass-fallback': '', class: 'absolute inset-0 -z-10 rounded-full border border-black/10 bg-white/70 backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70' }),
         h('span', { 'aria-hidden': true, class: 'grid place-items-center', style: {
@@ -540,7 +551,7 @@ export const GlassSearch = defineComponent({
       class: ['group/glass absolute inset-x-0 top-0 h-12 cursor-text rounded-[24px] text-[16px]', fallback[props.material]],
     }, [
       h(GlassLayer, {
-        material: props.material, tint: props.tint, blur: props.blur, swell: false, droplet: separated.value ? 'apart' : 'merged',
+        material: props.material, surface: made.value, tint: props.tint ?? 0.74, blur: props.blur ?? 3.5, swell: false, droplet: separated.value ? 'apart' : 'merged',
         restHeight: HEIGHT, optics: glass.value,
       }),
       h('div', { ref: clip, class: 'absolute inset-x-0 top-0 h-12 overflow-hidden rounded-[inherit]' }, [searchField(), searchResults()]),

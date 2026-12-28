@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { catalog, pages } from '../src/docs/content.ts'
+import { NO_DEPENDENCIES } from '../src/docs/guides.ts'
 import { releases } from '../src/docs/changelog.ts'
-import { docsPath, iconURL, LOCALES, localizedPath, siteBase } from '../src/site/i18n.ts'
+import { docsPath, iconURL, siteBase } from '../src/site/i18n.ts'
 
 const root = '.output/public'
 const base = siteBase(process.env.NUXT_APP_BASE_URL)
 const href = path => base + path.slice(1)
 const read = path => readFileSync(root + path, 'utf8')
+// A page's words, without the tags and the marks for code.
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
+const words = text => text.replace(/<[^>]*>/g, '').replace(/&(#39|\w+);/g, (all, name) => entities[name] ?? all)
+const plain = text => text.replaceAll('`', '')
 const checked = new Set()
 function verifyLink(url, source) {
   const path = url.split(/[?#]/)[0]
@@ -35,42 +40,37 @@ if (existsSync(root + '/200.html')) {
 const { name, version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const archive = '/' + name + '-' + version + '.tgz'
 assert.ok(statSync(root + archive).size > 1024, archive)
-for (const l of LOCALES) {
-  const path = url => localizedPath(url, l)
-  assert.ok(!existsSync(root + path('/sponsors/index.html')), 'Unexpected sponsor page')
-  const llms = read(path('/llms.txt'))
-  const full = read(path('/llms-full.txt'))
-  const history = read(path('/changelog.md'))
-  const changes = read(path('/changelog/index.html'))
-  for (const release of releases) {
-    for (const change of release.changes) assert.ok(history.includes(change[l]) && changes.includes(change[l]), release.version)
-  }
-  const prose = full.replace(/^```[^]*?^```$/gm, '')
-  for (const [, url] of prose.matchAll(/(?:\]\(|^)(\/(?!\/)[^\s)]+)/gm)) verifyLink(url, path('/llms-full.txt'))
-  for (const p of pages) {
-    const url = path(docsPath(p.slug))
-    const html = verifyHTML(url + '/index.html')
-    assert.ok(html.includes('lang="' + l + '"'), url)
-    assert.ok(html.includes(p.title[l]), url)
-    for (const lang of LOCALES) {
-      const alt = href(localizedPath(docsPath(p.slug), lang))
-      assert.ok(html.includes('hreflang="' + lang + '" href="' + alt + '"'), url)
-    }
-    const md = path('/docs/' + p.slug + '.md')
-    assert.ok(llms.includes('](' + href(md) + ')') && full.includes(read(md).trimEnd()), md)
-    assert.ok(html.includes('href="' + href(md) + '"'), md)
-    if (p.hero) assert.ok(html.includes('data-demo="' + p.hero + '"'), url)
-    if (p.slug === 'installation') assert.ok(html.includes('href="' + href(archive) + '"'), url)
-  }
-  for (const slug of ['/', '/changelog']) {
-    assert.ok(verifyHTML(path(slug).replace(/\/$/, '') + '/index.html').includes('<h1'), slug)
-  }
+assert.ok(!existsSync(root + '/sponsors/index.html'), 'Unexpected sponsor page')
+const llms = read('/llms.txt')
+const full = read('/llms-full.txt')
+const history = read('/changelog.md')
+const changes = words(read('/changelog/index.html'))
+for (const release of releases) {
+  for (const change of release.changes) assert.ok(history.includes(change.en) && changes.includes(plain(change.en)), release.version)
+}
+const prose = full.replace(/^```[^]*?^```$/gm, '')
+for (const [, url] of prose.matchAll(/(?:\]\(|^)(\/(?!\/)[^\s)]+)/gm)) verifyLink(url, '/llms-full.txt')
+for (const p of pages) {
+  const url = docsPath(p.slug)
+  const html = verifyHTML(url + '/index.html')
+  assert.ok(html.includes('lang="en"'), url)
+  assert.ok(html.includes(p.title.en), url)
+  assert.ok(!html.includes('hreflang='), url)
+  const md = '/docs/' + p.slug + '.md'
+  assert.ok(llms.includes('](' + href(md) + ')') && full.includes(read(md).trimEnd()), md)
+  assert.ok(html.includes('href="' + href(md) + '"'), md)
+  if (p.hero) assert.ok(html.includes('data-demo="' + p.hero + '"'), url)
+  if (p.slug === 'installation') assert.ok(html.includes('href="' + href(archive) + '"'), url)
+}
+for (const slug of ['/', '/changelog']) {
+  assert.ok(verifyHTML(slug.replace(/\/$/, '') + '/index.html').includes('<h1'), slug)
 }
 const registry = JSON.parse(read('/r/index.json'))
 for (const slug of ['liquid-glass', ...catalog.map(p => p.slug)]) {
   assert.equal(registry.items.find(i => i.name === slug)?.href, href('/r/' + slug + '.json'))
   const item = JSON.parse(read('/r/' + slug + '.json'))
   assert.ok(item.files.length > 0)
+  assert.equal(item.dependencies.length === 0, NO_DEPENDENCIES.includes(slug), slug + ' dependencies')
   for (const file of item.files) assert.equal(file.content, readFileSync('src/' + file.path, 'utf8'), file.path)
 }
-console.log('Verified localized HTML, Markdown, live demos, registry, package archive and ' + checked.size + ' local URLs under ' + base)
+console.log('Verified HTML, Markdown, live demos, registry, package archive and ' + checked.size + ' local URLs under ' + base)
