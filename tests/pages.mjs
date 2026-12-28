@@ -1,5 +1,5 @@
-// Local static build: NUXT_APP_BASE_URL=/vue-liquid-glass/ npm run generate && node tests/pages.mjs
-// Published site: node tests/pages.mjs https://negarholdings.github.io/vue-liquid-glass/
+// Local static build: npm run generate && node tests/pages.mjs
+// Published site: node tests/pages.mjs https://liquid.negarholdings.com/
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
@@ -44,7 +44,7 @@ async function startPreview(prefix) {
 }
 
 const remote = process.argv[2]
-const prefix = '/vue-liquid-glass/'
+const prefix = '/'
 const server = remote ? undefined : await startPreview(prefix)
 const base = new URL(remote || 'http://127.0.0.1:' + server.address().port + prefix)
 if (!base.pathname.endsWith('/')) base.pathname += '/'
@@ -55,7 +55,6 @@ const scoped = href => {
 }
 let browser
 try {
-  expect(base.pathname, 'Pass the project URL, including its subpath').not.toBe('/')
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   const errors = new Set()
   const assets = new Set()
@@ -197,7 +196,7 @@ try {
   expect(await (await resource('docs/select.md')).text()).toContain('## GlassSelect')
   const index = await (await resource('llms.txt')).text()
   expect(index).toContain('(' + base.pathname + 'docs/select.md)')
-  expect(index).not.toMatch(/\]\(\/docs\//)
+  if (base.pathname !== '/') expect(index).not.toMatch(/\]\(\/docs\//)
   expect(await (await resource('llms-full.txt')).text()).toContain('## GlassSelect')
   const catalog = await (await resource('r/index.json')).json()
   expect(catalog.name).toBe(pkg.name)

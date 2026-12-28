@@ -1,6 +1,6 @@
 export const REPO_URL = 'https://github.com/NegarHoldings/vue-liquid-glass'
 /** Where the site is published: the install commands need the full address. */
-export const SITE_URL = 'https://negarholdings.github.io/vue-liquid-glass'
+export const SITE_URL = 'https://liquid.negarholdings.com'
 const SHADCN_VERSION = '2.9.0'
 export const PM_KEY = 'liquid-glass-pm'
 export const PACKAGE_MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'] as const

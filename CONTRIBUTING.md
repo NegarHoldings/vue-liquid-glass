@@ -58,5 +58,5 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:3434 npm run test:webkit
 A push to `main` builds the site, checks it and publishes it to GitHub Pages ([the workflow](.github/workflows/pages.yml)). To build it the same way here:
 
 ```sh
-NUXT_APP_BASE_URL=/vue-liquid-glass/ npm run generate
+npm run generate
 ```
