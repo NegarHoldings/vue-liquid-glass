@@ -12,7 +12,7 @@ test.beforeEach(({ page }) => {
 test.afterEach(({ page }) => { expect(issues.get(page)).toEqual([]) })
 
 async function demo(page: Page, slug: string, id = 'glass-' + slug + '-basic') {
-  await page.goto('/docs/' + slug)
+  await page.goto('/vue/docs/' + slug)
   const stage = page.locator('[data-demo="' + id + '"]')
   await expect(stage).toBeVisible()
   // The stage is visible in the server HTML before Vue attaches event handlers.
@@ -385,7 +385,7 @@ test('toaster custom slot carries the sender and reply action', async ({ page })
 })
 
 test('a popover closed as it opens leaves the page', async ({ page }) => {
-  await page.goto('/docs/popover')
+  await page.goto('/vue/docs/popover')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const trigger = page.locator('[data-demo="glass-popover-basic"] button').first()
   // Once in full, so the glass has landed before.

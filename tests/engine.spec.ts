@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const demo = (page: Page, id: string) => page.locator('[data-demo="glass-' + id + '"]')
 
 async function visit(page: Page, component: string) {
-  await page.goto('docs/' + component + '/')
+  await page.goto('vue/docs/' + component + '/')
   // SSR makes the controls visible before Vue wires their event handlers.
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
 }

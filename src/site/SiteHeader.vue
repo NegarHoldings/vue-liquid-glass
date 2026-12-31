@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { Menu01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
-import { guides, catalog } from '../docs/catalog'
+import { guides, catalog, pages } from '../docs/catalog'
 import { useSite } from './useSite'
 import HeaderRow from './HeaderRow.vue'
 import SiteNavigation from './SiteNavigation.vue'
 import { version } from '../../package.json'
-import { minorOf } from './i18n'
+import { homeOf, minorOf } from './i18n'
 import { frameworks } from './frameworks'
 
-const { ui, locale, path, doc, link } = useSite()
+const { ui, locale, path, bare, framework, doc, changelog } = useSite()
 const scrolled = ref(false)
 const open = ref(false)
 const opener = ref<HTMLButtonElement>()
 let desktop: MediaQueryList
 // The landing's header lies open on the hero and gathers into a floating bar once scrolled. Every
 // other page has columns, and a flat header that keeps to them.
-const landing = computed(() => path.value === '/')
+const landing = computed(() => bare.value === '/')
+/** The page that is open, for the same one of the other framework. */
+const slug = computed(() => pages.find(page => '/docs/' + page.slug === bare.value)?.slug ?? 'introduction')
 const scroll = () => { scrolled.value = window.scrollY > 8 }
 const resize = () => { if (desktop.matches) open.value = false }
 function show(el: Element) {
@@ -67,13 +69,13 @@ onBeforeUnmount(() => {
             <div v-for="(list, i) of [guides, catalog]" :key="i" class="flex flex-col">
               <p class="px-3 pb-2 text-caption font-medium text-muted-foreground">{{ i ? ui.nav.components : ui.nav.docs }}</p>
               <NuxtLink v-for="g in list" :key="g.slug" :to="doc(g.slug)" class="sheet-link">{{ g.title[locale] }}</NuxtLink>
-              <NuxtLink v-if="!i" :to="link('/changelog')" class="sheet-link">
+              <NuxtLink v-if="!i" :to="changelog" class="sheet-link">
                 {{ ui.changelog.title }} <span class="font-mono text-micro text-muted-foreground">v{{ minorOf(version) }}</span>
               </NuxtLink>
               <template v-if="!i">
-                <a v-for="f in frameworks.filter(f => f.href)" :key="f.name" :href="f.href" class="sheet-link">
-                  {{ f.name }} <span class="text-micro text-muted-foreground">{{ ui.docs.original }} ↗</span>
-                </a>
+                <NuxtLink v-for="f in frameworks.filter(f => f.id !== framework)" :key="f.name" :to="f.id ? (landing ? homeOf(f.id) : doc(slug, f.id)) : f.href" :external="!!f.href" class="sheet-link">
+                  {{ f.id ? ui.docs.forFramework.replace('{name}', f.name) : f.name }} <span v-if="f.href" class="text-micro text-muted-foreground">{{ ui.docs.original }} ↗</span>
+                </NuxtLink>
               </template>
             </div>
           </nav>

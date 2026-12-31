@@ -19,7 +19,7 @@ const STAGE = { light: { background: '#ececee', color: '#17181a' }, dark: { back
 const COLS = 15
 const ROWS = 9
 
-const { ui, locale } = useSite()
+const { ui, locale, framework } = useSite()
 const t = computed(() => COPY[locale.value])
 const code = ref(false)
 const theme = ref<'light' | 'dark'>('light')
@@ -48,18 +48,26 @@ function fade(i: number) {
   const distance = Math.hypot((i % COLS - (COLS - 1) / 2) / (COLS / 2), (Math.floor(i / COLS) - (ROWS - 1) / 2) / (ROWS / 2))
   return Math.min(1, Math.max(0, (1 - distance) / 0.45))
 }
-const written = (own: string) => {
-  const props = [own, tintColor.value && `tint-color="${tintColor.value}"`, adaptive.value === 'off' && ':adaptive="false"', 'class="size-36 rounded-[32px] p-4"'].filter(Boolean)
-  return props.length < 3 ? `<GlassCard ${props.join(' ')}>…</GlassCard>` : `<GlassCard\n    ${props.join('\n    ')}\n  >\n    …\n  </GlassCard>`
+const svelte = computed(() => framework.value === 'svelte')
+const written = (own: string, indent: string) => {
+  const props = [own, tintColor.value && `${svelte.value ? 'tintColor' : 'tint-color'}="${tintColor.value}"`, adaptive.value === 'off' && (svelte.value ? 'adaptive={false}' : ':adaptive="false"'), 'class="size-36 rounded-[32px] p-4"'].filter(Boolean)
+  return indent + (props.length < 3 ? `<GlassCard ${props.join(' ')}>…</GlassCard>` : `<GlassCard\n  ${props.join('\n  ')}\n>\n  …\n</GlassCard>`).replaceAll('\n', '\n' + indent)
 }
-const source = computed(() => `<script setup lang="ts">
+const source = computed(() => {
+  const amountProp = amount.value === 'default' ? '' : `${svelte.value ? 'tintAmount' : 'tint-amount'}="${amount.value}"`
+  const cards = (indent: string) => written(amountProp, indent) + '\n' + written('surface="clear"', indent)
+  return svelte.value ? `<script lang="ts">
+  import GlassCard from '#lib/components/liquid-glass/glass-card.svelte'
+<\/script>
+
+${cards('')}` : `<script setup lang="ts">
 import { GlassCard } from '@/components/liquid-glass/glass-card'
 <\/script>
 
 <template>
-  ${written(amount.value === 'default' ? '' : `tint-amount="${amount.value}"`)}
-  ${written('surface="clear"')}
-</template>`)
+${cards('  ')}
+</template>`
+})
 </script>
 
 <template>

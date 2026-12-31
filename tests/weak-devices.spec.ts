@@ -26,7 +26,7 @@ const seen = (page: Page) => page.evaluate(() => { const w = window as unknown a
 
 test('a browser that cannot compile beside the page makes only the parts its glass needs', async ({ page }) => {
   await watch(page, { beside: false })
-  await page.goto('/docs/button')
+  await page.goto('/vue/docs/button')
   await expect.poll(async () => (await seen(page)).draws).toBeGreaterThan(0)
   await page.waitForTimeout(1500)
   const { shaders } = await seen(page)
@@ -38,7 +38,7 @@ test('without a graphics chip the glass has its plain CSS look, and works', asyn
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   await watch(page, { caveat: true })
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   const tab = page.locator('[role=tab]').nth(1)
   await tab.click()
   await expect(tab).toHaveAttribute('aria-selected', 'true')
@@ -74,14 +74,14 @@ test('a phone that cannot compile beside the page draws real glass with small sh
   // (Nothing but the engine's own: no effect or control brings a program along.)
   expect((await seen(page)).small.filter(it => it !== 'glass')).toEqual([])
   expect((await seen(page)).small.length).toBeLessThan(5)
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('[data-glass-ready]').first()).toBeAttached()
   await page.locator('[role=tab]').nth(1).tap()
   await expect(page.locator('[role=tab]').nth(1)).toHaveAttribute('aria-selected', 'true')
-  await page.goto('/docs/dialog')
+  await page.goto('/vue/docs/dialog')
   await page.locator('[data-glass-host][aria-haspopup=dialog]').first().tap()
   await expect(page.getByRole('dialog').first()).toBeVisible()
-  await page.goto('/docs/switch')
+  await page.goto('/vue/docs/switch')
   const toggle = page.getByRole('switch').last()
   const was = await toggle.getAttribute('aria-checked')
   await toggle.tap()
@@ -95,7 +95,7 @@ for (const beside of [true, false]) test(`glass is not drawn while a phone scrol
   const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
   await watch(page, { beside })
-  await page.goto('/docs/button')
+  await page.goto('/vue/docs/button')
   await expect.poll(async () => (await seen(page)).draws).toBeGreaterThan(0)
   await page.waitForTimeout(1500)
   const during = await page.evaluate(async () => {
@@ -129,7 +129,7 @@ test('with the small shader, clear glass takes nothing from the frosted glass dr
     P.uniform4f = function (it, ...v) { if (it && at.has(it)) bezel = v[0]; return uniform4f.call(this, it, ...v) }
     P.drawArrays = function (...a) { w.faces.push(bezel); return drawArrays.apply(this, a) }
   })
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('[data-glass-ready]').first()).toBeAttached()
   await page.waitForTimeout(1000)
   await page.getByText('Year', { exact: true }).first().tap()

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="t" x2="0" y2="1"><stop stop-color="#2c2d31"/><stop offset="1" stop-color="#050506"/></linearGradient>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="48" y1="11" x2="17" y2="24"><stop stop-color="#e9a463"/><stop offset=".25" stop-color="#ecbf92"/><stop offset=".58" stop-color="#f4f1ee"/><stop offset="1" stop-color="#6da5ea"/></linearGradient>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="18" y1="23" x2="30" y2="32"><stop stop-color="#6da5ea"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <linearGradient id="e" gradientUnits="userSpaceOnUse" x1="44" y1="38" x2="20" y2="52"><stop stop-color="#fff"/><stop offset="1" stop-color="#6da5ea"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#t)"/>
+  <g transform="rotate(-18.3 32 32)" fill="none" stroke-width="12.8" stroke-linecap="round">
+    <path stroke="url(#e)" d="M32 32H36.4A9.8 9.8 0 0 1 36.4 51.6H22.6"/>
+    <path stroke="url(#b)" d="M17.8 22.2A9.8 9.8 0 0 0 27.6 32H36.4"/>
+    <path stroke="url(#g)" stroke-linecap="butt" d="M17.8 22.4V22.2A9.8 9.8 0 0 1 27.6 12.4H41.4"/>
+    <path fill="#e9a463" d="M41.3 6a6.4 6.4 0 0 1 0 12.8Z" stroke="none"/>
+  </g>
+</svg>

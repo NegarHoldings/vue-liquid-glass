@@ -10,6 +10,9 @@ playwright-report
 test-results
 public/docs/
 public/tr/
+public/svelte/
+public/vue/
+.svelte-docs/
 public/r/
 public/llms*.txt
 .env*
@@ -20,3 +23,4 @@ public/llms*.txt
 public/changelog.md
 public/sitemap.xml
 public/robots.txt
+.svelte-source/

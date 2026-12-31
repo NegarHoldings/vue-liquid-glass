@@ -18,7 +18,7 @@ try {
   const button = (scope, name) => scope.getByRole('button', { name, exact: true })
   const loaded = new Set()
   async function visit(slug, demo = slug + '-basic', style = 'liquid-glass') {
-    const url = new URL('/docs/' + slug, baseURL).href
+    const url = new URL('/vue/docs/' + slug, baseURL).href
     const response = await page.goto(url)
     expect(response.url()).toBe(url)
     // WebKit can report a 304 when the second viewport revalidates a page.

@@ -3,15 +3,16 @@ import { HugeiconsIcon } from '@hugeicons/vue'
 import { BookOpen01Icon, ChevronDownIcon, DashboardSquare01Icon, Download01Icon, SparklesIcon } from '@hugeicons/core-free-icons'
 import { badgeOf, releases } from '../docs/changelog'
 import { catalog, guides } from '../docs/catalog'
+import { rootOf } from './i18n'
 import PageBadge from './PageBadge.vue'
 import { useSite } from './useSite'
 
 const ICONS: Record<string, typeof ChevronDownIcon> = { introduction: BookOpen01Icon, installation: Download01Icon, layout: DashboardSquare01Icon, ai: SparklesIcon }
-const { ui, locale, path, doc, link, resource } = useSite()
+const { ui, locale, path, bare, framework, doc, changelog, resource } = useSite()
 const section = computed(() => {
-  if (path.value === '/docs/installation') return 'installation'
-  if (path.value.startsWith('/changelog')) return 'changelog'
-  if (path.value.startsWith('/docs')) return 'docs'
+  if (bare.value === '/docs/installation') return 'installation'
+  if (bare.value.startsWith('/changelog')) return 'changelog'
+  if (bare.value.startsWith('/docs')) return 'docs'
   return ''
 })
 const nav = ref<HTMLElement>()
@@ -116,7 +117,7 @@ onBeforeUnmount(() => {
         {{ ui.nav.docs }} <HugeiconsIcon :icon="ChevronDownIcon" :size="12" class="opacity-60 motion-safe:transition-transform motion-safe:duration-200" :class="{ 'rotate-180': open }" />
       </button>
       <NuxtLink :to="doc('installation')" class="dock-item" :class="{ active: section === 'installation' }" @pointerenter="enter">{{ ui.nav.installation }}</NuxtLink>
-      <NuxtLink :to="link('/changelog')" class="dock-item" :class="{ active: section === 'changelog' }" @pointerenter="enter">{{ ui.changelog.title }}</NuxtLink>
+      <NuxtLink :to="changelog" class="dock-item" :class="{ active: section === 'changelog' }" @pointerenter="enter">{{ ui.changelog.title }}</NuxtLink>
     </div>
     <Transition name="docs-panel">
       <div v-if="open" id="docs-panel" ref="panel" class="absolute top-full left-1/2 z-50 w-[min(760px,calc(100vw-2rem))] origin-top -translate-x-1/2 pt-5"
@@ -146,13 +147,13 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div class="mt-1.5 flex items-center gap-1.5 border-t border-border px-2 pt-1.5">
-            <NuxtLink :to="link('/changelog')" class="menu-link h-10 min-w-0 flex-1 gap-2.5 px-2.5">
+            <NuxtLink :to="changelog" class="menu-link h-10 min-w-0 flex-1 gap-2.5 px-2.5">
               <span class="size-1.5 shrink-0 rounded-full bg-kind-new" />
               <span class="shrink-0 font-medium text-foreground">{{ ui.nav.whatsNew }}</span>
               <span class="truncate text-muted-foreground">{{ releases[0]!.title?.[locale] }}</span>
               <span class="ml-auto shrink-0 font-mono text-micro text-muted-foreground">v{{ releases[0]!.version }}</span>
             </NuxtLink>
-            <a :href="resource('/llms.txt')" :title="ui.nav.llms" class="menu-link h-10 px-3 font-mono text-caption text-muted-foreground hover:text-foreground">llms.txt</a>
+            <a :href="resource(rootOf(framework) + '/llms.txt')" :title="ui.nav.llms" class="menu-link h-10 px-3 font-mono text-caption text-muted-foreground hover:text-foreground">llms.txt</a>
           </div>
         </div>
       </div>

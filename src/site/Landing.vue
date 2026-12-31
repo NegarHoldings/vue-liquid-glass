@@ -11,14 +11,14 @@ import OutOfWay from './out-of-way/OutOfWay.vue'
 import SupportedBy from './SupportedBy.vue'
 import { useSite } from './useSite'
 
-const { ui, doc, link } = useSite()
+const { ui, doc, framework } = useSite()
 const slide = ref<HTMLElement>()
 const title = ref<HTMLElement>()
 const router = useRouter()
 const slider = () => slide.value?.querySelector('[data-glass-host][data-glass-value]')
 /** The box right around the slide that `pullPage` reads: see below. */
 const pull = ref<HTMLElement>()
-/** The headline's extra letters are not in the page the server sends: it reads "What a Vue!". */
+/** The headline's extra letters are not in the page the server sends: it reads "What a Vue!", or "So Svelte!". */
 const letters = ref(0)
 let stop: (() => void) | undefined
 let timer: number
@@ -61,7 +61,7 @@ async function leaned(pill: Element) {
 }
 async function openDocs() {
   wakeSound()
-  const target = link('/docs')
+  const target = doc('introduction')
   const loaded = Promise.all([preloadRouteComponents(target), import('./DocPage.vue')]).catch(() => {})
   const change = async () => {
     await router.push(target)
@@ -88,11 +88,12 @@ async function openDocs() {
       <HeroLight />
       <div class="relative mx-auto flex min-h-[max(640px,100svh)] max-w-[1320px] flex-col items-center justify-center px-8 pt-24 pb-52 text-center sm:px-10 sm:pb-60">
         <SupportedBy class="enter mb-6 text-muted-foreground [--d:0s] [--rise:12px]" />
-        <!-- Pulling the slide pulls the a: "What" becomes "Whaaaaat", and comes back when it is let go. -->
+        <!-- Pulling the slide pulls the a: "What" becomes "Whaaaaat", and comes back when it is let go. Svelte's "So" does the same with its o. -->
         <h1 ref="title" class="font-display text-[clamp(44px,14.5vw,84px)] leading-none whitespace-nowrap max-sm:[scale:calc(1-0.24*var(--pull,0))] sm:text-[clamp(84px,11vw,160px)]">
-          <span class="enter -m-6 block p-6 [--d:0s]">Wha<i v-for="n in letters" :key="n" aria-hidden="true" class="pulled" :style="{ '--n': n - 1 }">a</i>t <span class="ml-[0.08em]">a</span> <span class="ml-[0.08em]">Vue!</span></span>
+          <span v-if="framework === 'vue'" class="enter -m-6 block p-6 [--d:0s]">Wha<i v-for="n in letters" :key="n" aria-hidden="true" class="pulled" :style="{ '--n': n - 1 }">a</i>t <span class="ml-[0.08em]">a</span> <span class="ml-[0.08em]">Vue!</span></span>
+          <span v-else class="enter -m-6 block p-6 [--d:0s]">So<i v-for="n in letters" :key="n" aria-hidden="true" class="pulled" :style="{ '--n': n - 1, '--wide': '0.574em' }">o</i> <span class="ml-[0.08em]">Svelte!</span></span>
         </h1>
-        <p class="enter mt-6 max-w-[40ch] sm:max-w-none text-lead leading-relaxed text-balance text-muted-foreground [--d:0.12s] [--rise:12px] sm:text-[19px]">{{ ui.hero.subtitle }}</p>
+        <p class="enter mt-6 max-w-[40ch] sm:max-w-none text-lead leading-relaxed text-balance text-muted-foreground [--d:0.12s] [--rise:12px] sm:text-[19px]">{{ ui.hero.subtitle[framework] }}</p>
         <div ref="slide" @pointerup="wakeSound" class="enter mt-10 flex w-full justify-center [--d:0.2s] [--rise:12px]">
           <div data-sweep-keep class="-mx-20 -mt-12 -mb-28 box-content w-full max-w-sm rounded-[80px] px-20 pt-12 pb-28">
             <div ref="pull" data-glass-value="0">

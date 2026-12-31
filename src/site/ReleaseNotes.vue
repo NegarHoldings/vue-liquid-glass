@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { svelteText } from '../docs/svelte-text'
 import { KINDS, type Release } from '../docs/changelog'
 import { catalog } from '../docs/content'
 import InlineText from './InlineText.vue'
@@ -7,7 +8,8 @@ import { useSite } from './useSite'
 
 // One release: its name, its day, a line about it and its changes by kind.
 const props = defineProps<{ release: Release; label?: string; latest?: boolean; patch?: boolean }>()
-const { ui, locale, doc } = useSite()
+const { ui, locale, doc, framework } = useSite()
+const say = (text: string) => framework.value === 'svelte' ? svelteText(text) : text
 const page = (slug?: string) => catalog.find(p => p.slug === slug)
 const groups = computed(() => [...KINDS, undefined]
   .map(kind => ({ kind, changes: props.release.changes.filter(change => change.kind === kind) })).filter(group => group.changes.length))
@@ -31,8 +33,8 @@ const day = computed(() => props.release.date && new Intl.DateTimeFormat('en-GB'
         <ul class="flex flex-col gap-2">
           <li v-for="change in group.changes" :key="change.en" class="relative max-w-[68ch] pl-[18px] text-body leading-[1.65] text-pretty text-muted-foreground before:absolute before:top-[0.72em] before:left-[3px] before:size-[5px] before:rounded-full before:bg-border-strong">
             <NuxtLink v-if="page(change.page)" :to="doc(change.page!)" class="press mr-1.5 inline-flex h-6 items-center rounded-full border border-border px-2.5 text-ui text-foreground hover:bg-muted">{{ page(change.page)!.title[locale] }}</NuxtLink>
-            <InlineText :text="change[locale]" />
-            <span v-if="change.vue" class="ml-1.5 font-mono text-micro text-faint">Vue</span>
+            <InlineText :text="say(change[locale])" />
+            <span v-if="change.vue && framework === 'vue'" class="ml-1.5 font-mono text-micro text-faint">Vue</span>
           </li>
         </ul>
       </div>

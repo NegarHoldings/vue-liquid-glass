@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CheckIcon, FileTextIcon, MinusIcon } from '@hugeicons/core-free-icons'
-import { catalog, pages } from '../docs/content'
-import { NO_DEPENDENCIES, sections } from '../docs/guides'
-import { anchor, blocksOf } from '../docs/page-blocks'
-import { GITHUB_MARK, REPO_URL } from './i18n'
+import { NO_DEPENDENCIES } from '../docs/guides'
+import { anchor } from '../docs/page-blocks'
+import { DOCS } from '../docs/shown'
+import { GITHUB_MARK, rootOf } from './i18n'
 import { useSite } from './useSite'
 import CardPlayground from './CardPlayground.vue'
 import CodeBlock from './CodeBlock.vue'
@@ -13,19 +13,21 @@ import ComponentNews from './ComponentNews.vue'
 import CopyButton from './CopyButton.vue'
 import DocsSidebar from './DocsSidebar.vue'
 import Download from './Download.vue'
+import FrameworkSwitch from './FrameworkSwitch.vue'
 import InlineText from './InlineText.vue'
 import PageBadge from './PageBadge.vue'
 import Preview from './Preview.vue'
 import TableOfContents from './TableOfContents.vue'
 
-const { archive } = useRuntimeConfig().public
+const docs = inject(DOCS)!
+const { catalog, pages, blocksOf, sections } = docs
 const props = defineProps<{ slug: string }>()
 const page = computed(() => pages.find(item => item.slug === props.slug)!)
-const { ui, locale, doc, resource } = useSite()
+const { ui, locale, doc, resource, framework } = useSite()
 const entry = computed(() => catalog.find(item => item.slug === props.slug))
 const blocks = computed(() => blocksOf(entry.value ?? page.value))
 const guide = computed(() => sections[props.slug] ?? [])
-const md = computed(() => resource('/docs/' + props.slug + '.md'))
+const md = computed(() => resource(rootOf(framework.value) + '/docs/' + props.slug + '.md'))
 const index = computed(() => pages.indexOf(page.value))
 const prev = computed(() => pages[index.value - 1])
 const next = computed(() => pages[index.value + 1])
@@ -41,6 +43,7 @@ const heading = 'scroll-mt-24 pt-10 text-title font-semibold tracking-[-0.02em]'
   <main id="main" class="frame grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:pl-0 xl:grid-cols-[256px_minmax(0,1fr)_200px] xl:gap-12">
     <DocsSidebar :slug="page.slug" />
     <article class="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-5 py-10 text-body md:py-14">
+      <FrameworkSwitch :slug="page.slug" class="mb-4 w-full max-w-64 lg:hidden" />
       <header class="flex flex-col gap-3 pb-3">
         <div class="flex items-center justify-between gap-4">
           <span class="font-mono text-caption text-faint">{{ entry ? ui.nav.components : 'Get started' }}</span>
@@ -57,7 +60,7 @@ const heading = 'scroll-mt-24 pt-10 text-title font-semibold tracking-[-0.02em]'
         <div class="flex flex-wrap gap-2 pt-1">
           <CopyButton :url="md" class="meta-link" />
           <a class="meta-link px-2.5" :href="md"><HugeiconsIcon :icon="FileTextIcon" :size="14" /> Markdown</a>
-          <a v-if="entry" class="meta-link px-2.5" :href="REPO_URL + '/blob/main/src/components/liquid-glass/' + entry.entry + '.ts'" target="_blank" rel="noreferrer">
+          <a v-if="entry" class="meta-link px-2.5" :href="docs.source(entry)" target="_blank" rel="noreferrer">
             <svg viewBox="0 0 16 16" fill="currentColor" class="size-3.5" aria-hidden="true"><path :d="GITHUB_MARK" /></svg> {{ ui.docs.source }} <HugeiconsIcon :icon="ArrowUpRight01Icon" :size="12" />
           </a>
         </div>
@@ -96,7 +99,7 @@ const heading = 'scroll-mt-24 pt-10 text-title font-semibold tracking-[-0.02em]'
             <InstallCommand :item="entry.slug" />
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-ui text-muted-foreground">
               <span class="flex gap-1.5">
-                <span v-for="name in NO_DEPENDENCIES.includes(entry.slug) ? [ui.docs.noDeps] : ['@ui-sdk/core', '@ui-sdk/vue']" :key="name" class="inline-flex h-6 items-center rounded-full border border-border px-2.5 font-mono text-micro">{{ name }}</span>
+                <span v-for="name in NO_DEPENDENCIES.includes(entry.slug) ? [ui.docs.noDeps] : ['@ui-sdk/core', docs.behaviour]" :key="name" class="inline-flex h-6 items-center rounded-full border border-border px-2.5 font-mono text-micro">{{ name }}</span>
               </span>
               <NuxtLink class="underline-offset-4 hover:text-foreground hover:underline" :to="doc('installation')">{{ ui.docs.manualLink }} →</NuxtLink>
             </div>
@@ -142,7 +145,7 @@ const heading = 'scroll-mt-24 pt-10 text-title font-semibold tracking-[-0.02em]'
           <li v-for="item in s.items" :key="item.en"><InlineText :text="item[locale]" /></li>
         </ul>
         <InstallCommand v-if="s.install" :item="s.install" />
-        <Download v-if="s.download && archive" class="self-start" />
+        <Download v-if="s.download && docs.archive" :archive="docs.archive" class="self-start" />
         <CodeBlock v-if="s.code" :title="s.file" :code="s.code" />
         <a v-if="s.href" :href="resource(s.href)" class="self-start font-mono text-ui underline">{{ resource(s.href) }} ↗</a>
       </template>

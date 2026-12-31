@@ -59,7 +59,7 @@ try {
   const errors = new Set()
   const assets = new Set()
   const missing = new Map([
-    [url('docs/pages-smoke-missing/'), 'Page not found'],
+    [url('vue/docs/pages-smoke-missing/'), 'Page not found'],
   ])
   async function openPage(options) {
     const page = await browser.newPage({ reducedMotion: 'reduce', ...options })
@@ -109,7 +109,7 @@ try {
     expect(copied.status()).toBe(200)
     expect(copied.url()).toBe(url(markdown))
     const body = (await (await resource(markdown)).body()).toString('utf8')
-    expect(body).toContain('[JSON](' + base.pathname + 'r/select.json)')
+    expect(body).toContain('[JSON](' + base.pathname + 'vue/r/select.json)')
     await expect.poll(() => page.evaluate(() => window.copiedMarkdown)).toBe(body)
   }
 
@@ -136,9 +136,9 @@ try {
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
   expect(assets.has('stylesheet') && assets.has('script'), 'Missing Nuxt CSS or JS').toBe(true)
   await page.locator('[data-hero]').getByRole('slider').press('End')
-  await documentReady('docs')
+  await documentReady('vue/docs')
   await page.locator('#components').getByRole('link', { name: 'Select', exact: true }).click()
-  await documentReady('docs/select')
+  await documentReady('vue/docs/select')
   await checkBrand('')
   const preview = page.locator('#preview')
   await preview.getByRole('tab', { name: 'Code', exact: true }).click()
@@ -146,25 +146,25 @@ try {
   await expect(preview.locator('pre')).toContainText('<GlassSelect v-model=')
 
   // A deep link without a trailing slash must reach the prerendered directory index.
-  const detail = await page.goto(url('docs/select'))
+  const detail = await page.goto(url('vue/docs/select'))
   expect(detail.status()).toBe(200)
-  expect(detail.url()).toBe(url('docs/select/'))
+  expect(detail.url()).toBe(url('vue/docs/select/'))
   expect(await detail.text()).toContain('data-demo="glass-select-basic"')
-  await documentReady('docs/select')
+  await documentReady('vue/docs/select')
   const trigger = preview.locator('button[aria-expanded]')
   await trigger.click()
   await page.getByRole('option', { name: 'Express' }).click()
   await expect(trigger).toContainText('Express')
-  await expect(page.locator('article a[href$="select.md"]')).toHaveAttribute('href', base.pathname + 'docs/select.md')
+  await expect(page.locator('article a[href$="select.md"]')).toHaveAttribute('href', base.pathname + 'vue/docs/select.md')
 
-  await copyPage('Copy page', 'docs/select.md')
+  await copyPage('Copy page', 'vue/docs/select.md')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(url('docs/select/'))
-  await documentReady('docs/select')
+  await page.goto(url('vue/docs/select/'))
+  await documentReady('vue/docs/select')
   await checkBrand('')
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Installation' }).click()
-  await documentReady('docs/installation')
+  await documentReady('vue/docs/installation')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Installation')
   await expect(page.locator('main')).toContainText(pkg.name + '/style.css')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -181,11 +181,11 @@ try {
   if (process.env.RELEASE_SHA256) expect(sha256).toBe(process.env.RELEASE_SHA256)
   if (server) expect(bytes.equals(await readFile(resolve(root, archive)))).toBe(true)
   await page.reload()
-  await documentReady('docs/installation')
+  await documentReady('vue/docs/installation')
 
   // A browser in another language opens the English site, on a phone too.
   const phone = await openPage({ locale: 'tr-TR', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
-  const deep = 'docs/select/?langtest=1#preview'
+  const deep = 'vue/docs/select/?langtest=1#preview'
   await phone.goto(url(deep))
   await expect(phone).toHaveURL(url(deep))
   await expect(phone.locator('html')).toHaveAttribute('lang', 'en')
@@ -193,16 +193,16 @@ try {
   await phone.locator('#preview').getByRole('tab', { name: 'Code', exact: true }).tap()
   await expect(phone.locator('#preview pre')).toContainText('GlassSelect')
 
-  expect(await (await resource('docs/select.md')).text()).toContain('## GlassSelect')
-  const index = await (await resource('llms.txt')).text()
-  expect(index).toContain('(' + base.pathname + 'docs/select.md)')
-  if (base.pathname !== '/') expect(index).not.toMatch(/\]\(\/docs\//)
-  expect(await (await resource('llms-full.txt')).text()).toContain('## GlassSelect')
-  const catalog = await (await resource('r/index.json')).json()
+  expect(await (await resource('vue/docs/select.md')).text()).toContain('## GlassSelect')
+  const index = await (await resource('vue/llms.txt')).text()
+  expect(index).toContain('(' + base.pathname + 'vue/docs/select.md)')
+  if (base.pathname !== '/') expect(index).not.toMatch(/\]\(\/vue\/docs\//)
+  expect(await (await resource('vue/llms-full.txt')).text()).toContain('## GlassSelect')
+  const catalog = await (await resource('vue/r/index.json')).json()
   expect(catalog.name).toBe(pkg.name)
   expect(catalog.version).toBe(pkg.version)
-  for (const item of catalog.items) expect(item.href).toBe(base.pathname + 'r/' + item.name + '.json')
-  const select = await (await resource('r/select.json')).json()
+  for (const item of catalog.items) expect(item.href).toBe(base.pathname + 'vue/r/' + item.name + '.json')
+  const select = await (await resource('vue/r/select.json')).json()
   expect(select.files.find(file => file.path.endsWith('/glass-select.ts')).content).toContain('export const GlassSelect')
   for (const [href, heading] of missing) {
     const response = await page.goto(href)

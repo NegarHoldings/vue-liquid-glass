@@ -4,7 +4,7 @@ const demo = (page: Page, id: string) => page.locator(`[data-demo="${id}"]`)
 
 /** Opens a page's live example on a document that reads right to left. */
 async function visit(page: Page, slug: string, id: string) {
-  await page.goto('/docs/' + slug)
+  await page.goto('/vue/docs/' + slug)
   await expect(page.locator('#glass-critical')).toHaveCount(0)
   await page.evaluate(() => { document.documentElement.dir = 'rtl' })
   const root = demo(page, id)
@@ -141,7 +141,9 @@ test('numbers are written in the digits of `locales`, values stay as they are', 
   const root = await visit(page, 'tab-bar', 'glass-tab-bar-rtl')
   await expect(root.locator('[role=tabpanel]:not([hidden])')).toContainText('۱٬۲۵۰')
   await root.getByRole('tab', { name: 'تنظیمات' }).click()
+  // (The tab that leaves is there until it has faded.)
   const slider = root.getByRole('slider')
+  await expect(slider).toHaveCount(1)
   await slider.press('ArrowLeft')
   await expect(slider).toHaveValue('41')
   await expect(root.locator('[role=tabpanel]:not([hidden])')).toContainText('۴۱')

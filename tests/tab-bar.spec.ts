@@ -17,7 +17,7 @@ async function center(page: Page, root: ReturnType<typeof demo>, name: string) {
 test('tab bar is on the page before scripts, each tab tied to its panel', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
   try {
-    await page.goto('/docs/tab-bar')
+    await page.goto('/vue/docs/tab-bar')
     const root = demo(page, 'tab-bar-basic')
     await expect(root.getByRole('tablist', { name: 'Music library' })).toBeVisible()
     await expect(root.getByRole('tab')).toHaveCount(4)
@@ -28,7 +28,7 @@ test('tab bar is on the page before scripts, each tab tied to its panel', async 
 })
 
 test('tab bar selects by press and by keyboard', async ({ page }) => {
-  const root = await visit(page, '/docs/tab-bar', 'tab-bar-basic')
+  const root = await visit(page, '/vue/docs/tab-bar', 'tab-bar-basic')
   await expect(root.getByRole('tablist')).toHaveAttribute('data-glass-ready', '')
   await root.getByRole('tab', { name: 'Saved' }).click()
   await expect(root.getByRole('tab', { name: 'Saved' })).toHaveAttribute('aria-selected', 'true')
@@ -41,7 +41,7 @@ test('tab bar selects by press and by keyboard', async ({ page }) => {
 })
 
 test('dragging lifts the selection into a lens, stretches the bar and lands on a tab', async ({ page }) => {
-  const root = await visit(page, '/docs/tab-bar', 'tab-bar-basic')
+  const root = await visit(page, '/vue/docs/tab-bar', 'tab-bar-basic')
   const bar = root.getByRole('tablist')
   await expect(bar).toHaveAttribute('data-glass-ready', '')
   const from = await center(page, root, 'Music')
@@ -62,7 +62,7 @@ test('dragging lifts the selection into a lens, stretches the bar and lands on a
 
 test('tab bar jumps with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const root = await visit(page, '/docs/tab-bar', 'tab-bar-basic')
+  const root = await visit(page, '/vue/docs/tab-bar', 'tab-bar-basic')
   const bar = root.getByRole('tablist')
   await root.getByRole('tab', { name: 'Library' }).click()
   await expect(root.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true')
@@ -75,7 +75,7 @@ test('tab bar jumps with reduced motion', async ({ page }) => {
 })
 
 test('select search filters by option and by group, and says when nothing matches', async ({ page }) => {
-  const root = await visit(page, '/docs/select', 'select-search')
+  const root = await visit(page, '/vue/docs/select', 'select-search')
   const trigger = root.getByRole('combobox', { name: 'City' })
   await expect(trigger).toContainText('İzmir')
   await trigger.click()

@@ -5,11 +5,14 @@ import tailwindcss from '@tailwindcss/vite'
 import { catalog, guides, pages } from './src/docs/content'
 import { showAll } from './src/docs/page-blocks'
 import { headScript } from './src/site/head-script'
-import { docsPath, iconURL, siteBase, siteURL } from './src/site/i18n'
+import { changelogOf, docsPath, homeOf, ICONS, iconURL, rootOf, siteBase, siteURL } from './src/site/i18n'
 
 const baseURL = siteBase(process.env.NUXT_APP_BASE_URL)
 const archive = name + "-" + version + ".tgz"
-const paths = ['/', '/changelog', ...pages.map(p => docsPath(p.slug))]
+const own = (['vue', 'svelte'] as const).flatMap(name => [homeOf(name), changelogOf(name), ...pages.map(p => docsPath(p.slug, name))])
+// Vue's pages were at the root before Svelte came: links to them lead on (src/middleware/redirects.global.ts).
+const old = ['/changelog', ...pages.map(p => docsPath(p.slug).slice(rootOf('vue').length))]
+const paths = ['/', ...own, ...old]
 
 export default defineNuxtConfig({
   srcDir: 'src/',
@@ -24,10 +27,11 @@ export default defineNuxtConfig({
     baseURL,
     head: {
       script: [{ innerHTML: headScript() }],
+      // For the page of an address that does not exist. Every other one names its own kit's (src/app.vue).
       link: [
-        { rel: 'icon', type: 'image/x-icon', sizes: '16x16 32x32 48x48', href: iconURL(baseURL, '/favicon.ico') },
-        { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: iconURL(baseURL) },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: iconURL(baseURL, '/apple-touch-icon.png') },
+        { key: 'ico', rel: 'icon', type: 'image/x-icon', sizes: '16x16 32x32 48x48', href: iconURL(baseURL, ICONS.vue.ico) },
+        { key: 'svg', rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: iconURL(baseURL, ICONS.vue.svg) },
+        { key: 'touch', rel: 'apple-touch-icon', sizes: '180x180', href: iconURL(baseURL, ICONS.vue.touch) },
       ],
       meta: [{ name: 'theme-color', content: '#fbfbfc' }],
     },

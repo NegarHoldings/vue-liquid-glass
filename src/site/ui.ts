@@ -2,7 +2,7 @@
 export const UI = {
   "en": {
     "nav": {
-      "github": "Vue and Nuxt · GitHub",
+      "github": { vue: "Vue and Nuxt · GitHub", svelte: "Svelte and SvelteKit · GitHub" },
       "docs": "Docs",
       "components": "Components",
       "stars": "stars",
@@ -56,16 +56,13 @@ export const UI = {
       "backToTop": "Back to top",
       "resources": "Resources",
       "frameworks": "Framework",
-      "original": "The original"
+      "original": "The original", forFramework: "For {name}"
     },
     "hero": {
-      "title": "Liquid glass components for Vue",
-      "lines": [
-        "What a Vue!"
-      ],
-      "release": "Glass components, one engine",
-      "subtitle": "Liquid glass components with real refraction, made for Vue. Copy the source and make it yours.",
-      "search": "Open-source glass buttons, cards, tabs and menus for Vue 3 and Nuxt.",
+      "subtitle": {
+        vue: "Liquid glass components with real refraction, made for Vue. Copy the source and make it yours.",
+        svelte: "Liquid glass components with real refraction, made for Svelte. Copy the source and make it yours."
+      },
       "slide": "Slide to explore",
       "opening": "Opening"
     },
@@ -89,7 +86,7 @@ export const UI = {
       "copied": "Copied",
       "prompt": "Add Liquid Glass from llms.txt",
       "by": "Install with",
-      "needs": "Vue 3.5+ and Tailwind CSS v4",
+      "needs": { vue: "Vue 3.5+ and Tailwind CSS v4", svelte: "Svelte 5.33+ and Tailwind CSS v4" },
       "other": "Other ways to install",
       "agents": "For AI agents"
     },
@@ -111,6 +108,10 @@ export const UI = {
       "kinds": { "new": "New", "improved": "Improved", "fixed": "Fixed" }
     },
     "footer": {
+      about: {
+        vue: "Open-source glass buttons, cards, tabs and menus for Vue 3 and Nuxt.",
+        svelte: "Open-source glass buttons, cards, tabs and menus for Svelte 5 and SvelteKit."
+      },
       "start": "Get started"
     },
     "notFound": {

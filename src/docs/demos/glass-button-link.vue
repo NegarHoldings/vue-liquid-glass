@@ -12,7 +12,7 @@ import { GlassButton } from '@/components/liquid-glass/glass-button'
       <p class="mt-2 text-base text-neutral-600 dark:text-neutral-400">Everything you need is in the docs.</p>
     </div>
     <GlassButton as-child material="tinted" size="lg" :icon="h(HugeiconsIcon, { icon: ArrowRight02Icon })" class="bg-violet-600 text-white">
-      <a href="https://liquid.negarholdings.com/docs/">Read the docs</a>
+      <a href="https://liquid.negarholdings.com/vue/docs/">Read the docs</a>
     </GlassButton>
   </div>
 </template>

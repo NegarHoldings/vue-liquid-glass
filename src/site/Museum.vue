@@ -14,7 +14,9 @@ import { useSite } from './useSite'
 const LAPS = 40
 /** How fast the row wanders on its own, in pixels a second. */
 const DRIFT = 28
-const { ui, doc, link } = useSite()
+const { ui, doc, framework } = useSite()
+/** The real thing: on Svelte's page the examples are Svelte's. */
+const SvelteExample = defineAsyncComponent(() => import('./SvelteExample.vue'))
 const row = ref<HTMLElement>()
 const stands = ref<HTMLElement[]>([])
 /** One lap of the row in pixels, 0 until it is measured. */
@@ -162,7 +164,7 @@ onBeforeUnmount(() => { stop?.(); onScrollEnd?.() })
   <div class="py-24 sm:py-32">
     <div class="mx-auto flex max-w-[1320px] flex-wrap items-end justify-between gap-6 px-5 sm:px-10">
       <h2 class="page-title">{{ ui.set.title }} <span class="text-muted-foreground">{{ ui.set.aside }}</span></h2>
-      <NuxtLink :to="link('/docs')" class="group inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-[15px] font-semibold whitespace-nowrap text-background transition-transform active:scale-[0.97]">
+      <NuxtLink :to="doc('introduction')" class="group inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-[15px] font-semibold whitespace-nowrap text-background transition-transform active:scale-[0.97]">
         {{ ui.set.all }} <HugeiconsIcon :icon="ArrowRight02Icon" :size="17" class="transition-transform group-hover:translate-x-0.5" />
       </NuxtLink>
     </div>
@@ -174,7 +176,10 @@ onBeforeUnmount(() => { stop?.(); onScrollEnd?.() })
         <li v-for="(c, i) in catalog" :key="c.slug" ref="stands" class="mr-5 w-[min(460px,86vw)] shrink-0"
           :style="{ transform: laps[i] ? `translateX(${laps[i]! * lap}px)` : undefined }">
           <div :data-demo="c.hero" class="stand tile-stage flex h-[420px] items-center justify-center overflow-hidden rounded-[32px] px-5 select-none sm:h-[460px] sm:px-6">
-            <component :is="components[c.hero]" v-if="shown[i]" />
+            <template v-if="shown[i]">
+              <SvelteExample v-if="framework === 'svelte'" :id="c.hero" />
+              <component :is="components[c.hero]" v-else />
+            </template>
           </div>
           <div class="flex justify-between gap-4 px-1 pt-5">
             <div>

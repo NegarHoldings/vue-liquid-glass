@@ -1,4 +1,6 @@
 @import 'tailwindcss' source('.');
+/* The Svelte kit and its examples (scripts/svelte.mjs). */
+@source '../.svelte-docs';
 
 /* `dark:` follows <html data-theme="dark"> (set before paint by site/head-script.ts). */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
@@ -323,7 +325,7 @@
   .pulled {
     --out: clamp(0, var(--pull, 0) * 4 - var(--n), 1);
     display: inline-block;
-    margin-right: calc((var(--out) - 1) * 0.601em);
+    margin-right: calc((var(--out) - 1) * var(--wide, 0.601em));
     font-style: normal;
     user-select: none;
     transform: scaleX(var(--out));
@@ -420,9 +422,8 @@ html:has(.mobile-sheet[open]) { overflow: hidden }
 
 /* Examples inherit the same text metrics as a standalone Vue app. */
 .demo-stage, .tile-stage { font-size: 1rem; line-height: 1.5 }
-.demo-stage:has(> [data-bleed]:not([data-bleed=y])),
-.tile-stage:has(> [data-bleed]:not([data-bleed=y])) { padding-inline: 0 }
-.demo-stage:has(> [data-bleed=y]) { padding-block: 0 }
+:is(.demo-stage, .tile-stage):has(> [data-bleed]:not([data-bleed=y]), > [data-svelte-example] > [data-bleed]:not([data-bleed=y])) { padding-inline: 0 }
+.demo-stage:has(> [data-bleed=y], > [data-svelte-example] > [data-bleed=y]) { padding-block: 0 }
 @layer components {
   .meta-link {
     @apply press inline-flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-md border border-border text-caption text-muted-foreground hover:bg-muted hover:text-foreground;

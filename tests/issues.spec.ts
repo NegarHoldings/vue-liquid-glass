@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** The page as the docs have it, with nothing on it but what a test mounts. */
 async function visit(page: Page, component: string) {
-  await page.goto('docs/' + component + '/')
+  await page.goto('vue/docs/' + component + '/')
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
 }
 

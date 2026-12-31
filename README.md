@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://liquid.negarholdings.com/">
+<a href="https://liquid.negarholdings.com/vue/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/images/banner-dark.webp">
     <img src=".github/images/banner-light.webp" alt="Liquid Glass: What a Vue! Liquid glass components with real refraction, for Vue 3 and Nuxt." width="100%">
@@ -9,13 +9,13 @@
 
 <br><br>
 
-[![Version](https://img.shields.io/badge/version-4.0.10-0b0b0c?style=flat-square)](https://liquid.negarholdings.com/changelog/)
+[![Version](https://img.shields.io/badge/version-4.0.10-0b0b0c?style=flat-square)](https://liquid.negarholdings.com/vue/changelog/)
 [![Vue 3.5+](https://img.shields.io/badge/Vue-3.5+-42b883?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00dc82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
 [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![MIT License](https://img.shields.io/badge/license-MIT-3291ff?style=flat-square)](LICENSE)
 
-**[Website](https://liquid.negarholdings.com/)** · **[Documentation](https://liquid.negarholdings.com/docs/)** · **[Changelog](https://liquid.negarholdings.com/changelog/)** · **[Report an issue](https://github.com/NegarHoldings/vue-liquid-glass/issues)**
+**[Website](https://liquid.negarholdings.com/vue/)** · **[Documentation](https://liquid.negarholdings.com/vue/docs/)** · **[Changelog](https://liquid.negarholdings.com/vue/changelog/)** · **[Report an issue](https://github.com/NegarHoldings/vue-liquid-glass/issues)**
 
 </div>
 
@@ -38,18 +38,20 @@ Glass that bends what is behind it, drawn with WebGL2, in 22 components you copy
   <img src=".github/images/components-light.webp" alt="Tab bar, card, menu, date reel, slider, switch, checkbox, button group, tabs, slide to confirm and search, all in glass" width="100%">
 </picture>
 
+Using Svelte? There is [Liquid Glass for Svelte](https://liquid.negarholdings.com/svelte/), with the same components.
+
 ## Quick start
 
 You need Vue 3.5+, Tailwind CSS 4 and a `components.json`, which `npx shadcn-vue init` makes. Then add every component:
 
 ```sh
-npx shadcn-vue@2.9.0 add https://liquid.negarholdings.com/r/liquid-glass.json
+npx shadcn-vue@2.9.0 add https://liquid.negarholdings.com/vue/r/liquid-glass.json
 ```
 
 Or only the one you want:
 
 ```sh
-npx shadcn-vue@2.9.0 add https://liquid.negarholdings.com/r/tabs.json
+npx shadcn-vue@2.9.0 add https://liquid.negarholdings.com/vue/r/tabs.json
 ```
 
 The source lands in `components/liquid-glass/`. There is no stylesheet to import.
@@ -93,7 +95,7 @@ The glass reads the colours of your page, so it follows the theme system you use
 
 <br>
 
-Download the `.tgz` from [Installation](https://liquid.negarholdings.com/docs/installation/) and install the file:
+Download the `.tgz` from [Installation](https://liquid.negarholdings.com/vue/docs/installation/) and install the file:
 
 ```sh
 npm install ./nuxt-vue-liquid-glass-4.0.10.tgz
@@ -108,7 +110,7 @@ Import from `nuxt-vue-liquid-glass`, and add `nuxt-vue-liquid-glass/style.css` o
 
 <br>
 
-Point it at [llms.txt](https://liquid.negarholdings.com/llms.txt), or give it [the skill](skills/liquid-glass/SKILL.md) in this repository.
+Point it at [llms.txt](https://liquid.negarholdings.com/vue/llms.txt), or give it [the skill](skills/liquid-glass/SKILL.md) in this repository.
 
 </details>
 
@@ -116,12 +118,12 @@ Point it at [llms.txt](https://liquid.negarholdings.com/llms.txt), or give it [t
 
 | | |
 | --- | --- |
-| **Actions** | [Button](https://liquid.negarholdings.com/docs/button/) · [Action Button](https://liquid.negarholdings.com/docs/action-button/) · [Button Group](https://liquid.negarholdings.com/docs/button-group/) · [Slide to Confirm](https://liquid.negarholdings.com/docs/slide-to-confirm/) |
-| **Navigation** | [Tab Bar](https://liquid.negarholdings.com/docs/tab-bar/) · [Tabs](https://liquid.negarholdings.com/docs/tabs/) · [Search](https://liquid.negarholdings.com/docs/search/) |
-| **Inputs** | [Input](https://liquid.negarholdings.com/docs/input/) · [Select](https://liquid.negarholdings.com/docs/select/) · [Slider](https://liquid.negarholdings.com/docs/slider/) · [Switch](https://liquid.negarholdings.com/docs/switch/) · [Checkbox](https://liquid.negarholdings.com/docs/checkbox/) · [Date Reel](https://liquid.negarholdings.com/docs/date-reel/) |
-| **Overlays** | [Dialog](https://liquid.negarholdings.com/docs/dialog/) · [Popover](https://liquid.negarholdings.com/docs/popover/) · [Menu](https://liquid.negarholdings.com/docs/menu/) · [Dropdown Menu](https://liquid.negarholdings.com/docs/dropdown-menu/) · [Toast](https://liquid.negarholdings.com/docs/toast/) |
-| **Content** | [Card](https://liquid.negarholdings.com/docs/card/) · [Badge](https://liquid.negarholdings.com/docs/badge/) · [Accordion](https://liquid.negarholdings.com/docs/accordion/) |
-| **Effects** | [Sweep](https://liquid.negarholdings.com/docs/sweep/) |
+| **Actions** | [Button](https://liquid.negarholdings.com/vue/docs/button/) · [Action Button](https://liquid.negarholdings.com/vue/docs/action-button/) · [Button Group](https://liquid.negarholdings.com/vue/docs/button-group/) · [Slide to Confirm](https://liquid.negarholdings.com/vue/docs/slide-to-confirm/) |
+| **Navigation** | [Tab Bar](https://liquid.negarholdings.com/vue/docs/tab-bar/) · [Tabs](https://liquid.negarholdings.com/vue/docs/tabs/) · [Search](https://liquid.negarholdings.com/vue/docs/search/) |
+| **Inputs** | [Input](https://liquid.negarholdings.com/vue/docs/input/) · [Select](https://liquid.negarholdings.com/vue/docs/select/) · [Slider](https://liquid.negarholdings.com/vue/docs/slider/) · [Switch](https://liquid.negarholdings.com/vue/docs/switch/) · [Checkbox](https://liquid.negarholdings.com/vue/docs/checkbox/) · [Date Reel](https://liquid.negarholdings.com/vue/docs/date-reel/) |
+| **Overlays** | [Dialog](https://liquid.negarholdings.com/vue/docs/dialog/) · [Popover](https://liquid.negarholdings.com/vue/docs/popover/) · [Menu](https://liquid.negarholdings.com/vue/docs/menu/) · [Dropdown Menu](https://liquid.negarholdings.com/vue/docs/dropdown-menu/) · [Toast](https://liquid.negarholdings.com/vue/docs/toast/) |
+| **Content** | [Card](https://liquid.negarholdings.com/vue/docs/card/) · [Badge](https://liquid.negarholdings.com/vue/docs/badge/) · [Accordion](https://liquid.negarholdings.com/vue/docs/accordion/) |
+| **Effects** | [Sweep](https://liquid.negarholdings.com/vue/docs/sweep/) |
 
 Each page has a live example, its code, the API and the command that installs it.
 

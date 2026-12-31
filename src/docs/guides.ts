@@ -1,7 +1,8 @@
 import pkg from '../../package.json' with { type: 'json' }
 import type { L } from '../site/i18n'
 const t = (en: string): L => ({ en })
-export const archiveName = `${pkg.name}-${pkg.version}.tgz`
+export const archiveOf = (name: string, version: string) => `${name}-${version}.tgz`
+export const archiveName = archiveOf(pkg.name, pkg.version)
 /** The components that need nothing but Vue. scripts/verify.mjs holds this against the registry. */
 export const NO_DEPENDENCIES = ['badge', 'card', 'sweep']
 export const usage = `<script setup lang="ts">
@@ -64,8 +65,8 @@ export const sections: Record<string, Section[]> = {
     },
   ],
   ai: [
-    { title: t('Component index'), body: t('A concise list of pages and their Markdown links.'), href: '/llms.txt' },
-    { title: t('Full reference'), body: t('All examples and API tables in a single text file.'), href: '/llms-full.txt' },
-    { title: t('Source registry'), body: t('The registry lists the source files and dependencies for each component. Its JSON files can also be read offline.'), href: '/r/index.json' },
+    { title: t('Component index'), body: t('A concise list of pages and their Markdown links.'), href: '/vue/llms.txt' },
+    { title: t('Full reference'), body: t('All examples and API tables in a single text file.'), href: '/vue/llms-full.txt' },
+    { title: t('Source registry'), body: t('The registry lists the source files and dependencies for each component. Its JSON files can also be read offline.'), href: '/vue/r/index.json' },
   ],
 }

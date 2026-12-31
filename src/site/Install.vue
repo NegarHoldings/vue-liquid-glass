@@ -2,20 +2,21 @@
 /** The end of the landing page: one command to copy, for a terminal or for a coding agent. */
 import { AGENTS } from './agents'
 import { GlassButton } from '../components/liquid-glass/glass-button'
-import { agentPrompt, installCommand, PACKAGE_MANAGERS, PM_KEY, type PackageManager } from './i18n'
+import { frameworks } from './frameworks'
+import { agentPrompt, homeOf, installCommand, PACKAGE_MANAGERS, PM_KEY, type PackageManager } from './i18n'
 import InstallLabel from './InstallLabel.vue'
 import InstallRings from './InstallRings.vue'
 import TurningText from './TurningText.vue'
 import { playCopy, wakeSound } from './sound'
 import { useSite } from './useSite'
 
-const { ui, doc } = useSite()
+const { ui, doc, link, framework } = useSite()
 const pm = useState<PackageManager>('pm', () => 'npm')
 /** The agent it is for. Null: a terminal. */
 const agent = ref<string | null>(null)
 const copied = ref(false)
 const pill = ref<HTMLElement>(), light = ref<HTMLElement>(), rings = ref<InstanceType<typeof InstallRings>>()
-const text = computed(() => agent.value ? agentPrompt(pm.value) : installCommand('liquid-glass', pm.value))
+const text = computed(() => agent.value ? agentPrompt(pm.value, framework.value) : installCommand('liquid-glass', pm.value, framework.value))
 /** The command without its version and address, so it fits on one line. */
 const short = computed(() => agent.value ? ui.value.install.prompt : text.value.replace(/@[\d.]+(?= add)/, '').replace(/https?:\/\/.*\//, '').replace(' --bun', '').replace('.json', ''))
 const state = reactive({ short, copied })
@@ -71,7 +72,7 @@ async function copy(event: MouseEvent) {
         <button v-for="a in AGENTS" :key="a.name" type="button" class="pick w-11" :aria-label="a.name" :title="a.name" :aria-pressed="agent === a.name" @click="choose(a.name)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="mx-auto size-[21px]"><path :d="a.path" /></svg></button>
       </div>
     </div>
-    <p class="mt-[51px] flex flex-wrap justify-center gap-x-5 gap-y-4 text-[15px] leading-6 text-muted-foreground"><span class="max-sm:w-full">{{ ui.install.needs }}</span><NuxtLink :to="doc('installation')" class="text-foreground underline underline-offset-4">{{ ui.install.other }}</NuxtLink><NuxtLink :to="doc('ai')" class="text-foreground underline underline-offset-4">{{ ui.install.agents }}</NuxtLink></p>
+    <p class="mt-[51px] flex flex-wrap justify-center gap-x-5 gap-y-4 text-[15px] leading-6 text-muted-foreground"><span class="max-sm:w-full">{{ ui.install.needs[framework] }}</span><NuxtLink :to="doc('installation')" class="text-foreground underline underline-offset-4">{{ ui.install.other }}</NuxtLink><NuxtLink :to="doc('ai')" class="text-foreground underline underline-offset-4">{{ ui.install.agents }}</NuxtLink><NuxtLink v-for="f in frameworks.filter(f => f.id && f.id !== framework)" :key="f.name" :to="link(homeOf(f.id!))" class="text-foreground underline underline-offset-4">{{ ui.docs.forFramework.replace('{name}', f.name) }}</NuxtLink></p>
   </div>
 </template>
 

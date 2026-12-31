@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { demos } from '../docs/demos'
-import { setGlassTempo } from '../components/liquid-glass/engine'
+import { DOCS } from '../docs/shown'
 import CodeBlock from './CodeBlock.vue'
 import { useSite } from './useSite'
 
 const props = defineProps<{ id: string; tile?: boolean; tempo?: boolean }>()
-const demo = computed(() => demos[props.id]!)
-const { ui } = useSite()
+const { example, tempo: setGlassTempo } = inject(DOCS)!
+const demo = computed(() => example(props.id))
+const { ui, framework } = useSite()
 const code = ref(false)
 const quick = ref(false)
 const source = computed(() => quick.value
@@ -46,7 +46,7 @@ function switchTab(event: KeyboardEvent) {
   <div v-if="tile" ref="stage" :data-demo="id" class="tile-stage flex w-full flex-1 items-center justify-center pt-16 pb-2 sm:pt-24 sm:pb-6"
     :class="id === 'glass-button-clear' ? 'min-h-[360px] px-5 sm:min-h-[520px] sm:px-6' :
       'min-h-[280px] px-5 sm:min-h-[420px] sm:px-6'">
-    <component :is="demo.component" v-if="visible" />
+    <component :is="demo.component" v-if="visible" v-bind="demo.props" />
   </div>
   <div v-else class="min-w-0 overflow-hidden rounded-2xl border border-border bg-background">
     <div class="flex h-11 items-center gap-1 border-b border-border px-2">
@@ -58,7 +58,7 @@ function switchTab(event: KeyboardEvent) {
           {{ v ? ui.code.code : ui.code.preview }}
         </button>
       </div>
-      <span class="ml-auto truncate pr-2 font-mono text-micro text-muted-foreground" :class="{ 'max-sm:hidden': tempo }">{{ id }}.vue</span>
+      <span class="ml-auto truncate pr-2 font-mono text-micro text-muted-foreground" :class="{ 'max-sm:hidden': tempo }">{{ id }}.{{ framework }}</span>
       <button v-if="tempo" role="switch" :aria-checked="quick" :title="ui.tempo.quickHint" class="flex items-center gap-2 pr-1 text-ui max-sm:ml-auto" @click="quick = !quick">
         {{ ui.tempo.quick }}
         <span class="flex h-5 w-8 shrink-0 rounded-full p-0.5 transition-colors" :class="quick ? 'bg-[#ff9500]' : 'bg-foreground/20'">
@@ -69,7 +69,7 @@ function switchTab(event: KeyboardEvent) {
     <!-- Keep the example mounted while reading code so interactions survive tab changes. -->
     <div v-show="!code" :id="previewId + '-panel-false'" role="tabpanel" :aria-labelledby="previewId + '-tab-false'" tabindex="0"
       :data-demo="id" class="demo-stage relative flex min-h-[340px] items-center justify-center bg-stage p-6 focus-visible:outline-offset-[-2px] sm:p-12">
-      <component :is="demo.component" />
+      <component :is="demo.component" v-bind="demo.props" />
     </div>
     <div v-show="code" :id="previewId + '-panel-true'" role="tabpanel" :aria-labelledby="previewId + '-tab-true'">
       <CodeBlock v-if="code" :code="source" />

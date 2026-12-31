@@ -32,18 +32,18 @@ test('landing confirms via keyboard, opens component docs and reveals the actual
   await page.locator('#preview').getByRole('tab', { name: 'Preview' }).click()
   await expect(page.locator('#preview').getByRole('button', { name: 'Play' })).toBeVisible()
   const footer = page.getByRole('contentinfo')
-  await expect(page.getByRole('banner').getByRole('link', brand)).toHaveAttribute('href', '/')
-  await expect(footer.getByRole('link', brand)).toHaveAttribute('href', '/')
+  await expect(page.getByRole('banner').getByRole('link', brand)).toHaveAttribute('href', '/vue')
+  await expect(footer.getByRole('link', brand)).toHaveAttribute('href', '/vue')
   await expect(footer.getByRole('link', { name: 'Supported by Negar Holdings' })).toHaveAttribute('href', 'https://negarholdings.com/')
   await footer.getByRole('link', brand).click()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL(/\/vue\/?$/)
   await expect(page.locator('[data-hero]').getByRole('slider')).toBeVisible()
 })
 
 test('mobile menu, theme persistence and documentation navigation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('style[data-glass-style="liquid-glass"]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Installation' }).click()
@@ -58,11 +58,11 @@ test('mobile menu, theme persistence and documentation navigation', async ({ pag
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await page.getByRole('dialog').getByRole('link', brand).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL(/\/vue\/?$/)
 })
 
 test('the install command follows the package manager, by click and by arrow key, and the choice is kept', async ({ page }) => {
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const command = page.locator('article [role="tabpanel"] code').filter({ hasText: 'shadcn-vue' })
   const tab = (name: string) => page.getByRole('tab', { name, exact: true })
@@ -83,7 +83,7 @@ test('the install command follows the package manager, by click and by arrow key
 
 test('only the docs sidebar and the mobile menu link to the React version', async ({ page }) => {
   const react = page.locator('a[href*="onemorethink.dev"], a[href*="bilalgursen"], a[href*="onurgultekin"]')
-  for (const path of ['/', '/changelog', '/docs/sweep']) {
+  for (const path of ['/', '/vue/changelog', '/vue/docs/sweep']) {
     await page.goto(path)
     await expect(page.locator('main a, footer a').first()).toBeAttached()
     await expect(react).toHaveCount(path === '/' ? 0 : 1)
@@ -106,7 +106,7 @@ test('only the page turns make a sound', async ({ page }) => {
     }
   })
   const sounds = () => page.evaluate(() => (window as unknown as { sounds: number }).sounds)
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   await page.locator('main').getByText('pnpm', { exact: true }).first().click()
   await page.getByRole('complementary').getByRole('link', { name: /^Card/ }).click({ timeout: 5000 })
@@ -118,7 +118,7 @@ test('only the page turns make a sound', async ({ page }) => {
 })
 
 test('the footer lens rests on the name, follows the pointer and stays out of the way of the keyboard', async ({ page }) => {
-  await page.goto('/docs/ai')
+  await page.goto('/vue/docs/ai')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const area = page.locator('footer [data-glass-magnifier]')
   const lens = area.locator('[data-magnifier-lens]')
@@ -136,7 +136,7 @@ test('the footer lens rests on the name, follows the pointer and stays out of th
 })
 
 test('source registry, Markdown and package download match the local build', async ({ page, request }) => {
-  await page.goto('/docs/installation')
+  await page.goto('/vue/docs/installation')
   const link = page.locator('main a[download]')
   if (await link.count()) {
     const pending = page.waitForEvent('download')
@@ -146,11 +146,11 @@ test('source registry, Markdown and package download match the local build', asy
   } else {
     await expect(page.locator('main')).toContainText('npm pack')
   }
-  const source = (await (await request.get('/r/button.json')).json()).files
+  const source = (await (await request.get('/vue/r/button.json')).json()).files
   expect(source.find((file: { path: string }) => file.path.endsWith('/glass-button.ts')).content)
     .toEqual(readFileSync('src/components/liquid-glass/glass-button.ts', 'utf8'))
-  const index = await (await request.get('/llms.txt')).text()
-  for (const p of pages) expect(index).toContain('/docs/' + p.slug + '.md')
+  const index = await (await request.get('/vue/llms.txt')).text()
+  for (const p of pages) expect(index).toContain('/vue/docs/' + p.slug + '.md')
 })
 
 test('all detail pages hydrate on a narrow screen without script errors or horizontal page scroll', async ({ page }) => {
@@ -273,7 +273,7 @@ test('dragging the landing slide opens the gallery with motion enabled', async (
   await page.mouse.up()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Introduction', { timeout: 20_000 })
   await expect(page.locator('#components [data-demo="glass-button-clear"] button')).toBeVisible()
-  await page.locator('#components a[href="/docs/tabs"]').click()
+  await page.locator('#components a[href="/vue/docs/tabs"]').click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tabs')
 })
 
@@ -285,7 +285,7 @@ test.describe('a browser in another language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(page.locator('header').first()).toBeInViewport()
     await expect(page.locator('a[href*="/sponsors"], a[href*="ihh.org.tr"]')).toHaveCount(0)
-    await page.goto('/docs/tabs/?sample=1#preview')
+    await page.goto('/vue/docs/tabs/?sample=1#preview')
     await expect(page.locator('style#glass-critical')).toHaveCount(0)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await page.reload()
@@ -296,7 +296,7 @@ test.describe('a browser in another language', () => {
 })
 
 test('Docs opens on hover, the highlight follows its neighbours and keyboard navigation returns to the trigger', async ({ page }) => {
-  await page.goto('/docs/ai')
+  await page.goto('/vue/docs/ai')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Primary' })
   const trigger = nav.getByRole('button', { name: 'Docs' })
@@ -325,7 +325,7 @@ test('Docs opens on hover, the highlight follows its neighbours and keyboard nav
 })
 
 test('a live example keeps its selection when opening and closing the Vue code', async ({ page }) => {
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const preview = page.locator('#preview')
   const month = preview.getByRole('radio', { name: 'Month' })
@@ -339,7 +339,7 @@ test('a live example keeps its selection when opening and closing the Vue code',
 
 test('desktop table of contents tracks scrolling, including with reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 })
-  await page.goto('/docs/tabs')
+  await page.goto('/vue/docs/tabs')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const list = page.getByRole('navigation', { name: 'On this page' })
   const marker = list.locator('span[aria-hidden]')
@@ -357,7 +357,7 @@ test('desktop table of contents tracks scrolling, including with reduced motion'
 })
 
 test('a component page opens its changes, and all of them lead to the changelog for that component', async ({ page }) => {
-  await page.goto('/docs/date-reel')
+  await page.goto('/vue/docs/date-reel')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const news = page.locator('details[data-news]')
   await news.locator('summary').click()
@@ -370,7 +370,7 @@ test('a component page opens its changes, and all of them lead to the changelog 
 })
 
 test('the card playground writes the code of what it shows', async ({ page }) => {
-  await page.goto('/docs/card')
+  await page.goto('/vue/docs/card')
   await expect(page.locator('style#glass-critical')).toHaveCount(0)
   const playground = page.locator('[data-playground]')
   await playground.getByRole('radiogroup', { name: 'Tint' }).getByText('Tinted').click()
@@ -380,4 +380,46 @@ test('the card playground writes the code of what it shows', async ({ page }) =>
   await playground.getByRole('button', { name: 'Code' }).click()
   await expect(playground.locator('pre')).toContainText('tint-amount="tinted"')
   await expect(playground.locator('pre')).toContainText('tint-color="#0088ffb3"')
+})
+
+test('the Svelte side has a landing, a logo and components of its own', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/svelte/')
+  await expect(page).toHaveTitle(/^Liquid Glass for Svelte/)
+  await expect(page.locator('h1')).toContainText('Svelte!')
+  await expect(page.locator('main')).not.toContainText(/(?<!For )\bVue\b/)
+  await expect(page.locator('header img')).toHaveAttribute('src', /logo-svelte-small/)
+  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href', /favicon-svelte/)
+  const museum = page.locator('[data-museum]')
+  await museum.scrollIntoViewIfNeeded()
+  await expect(museum.locator('[data-svelte-example] [data-glass-host][data-glass-ready]').first()).toBeAttached()
+  await expect(page.locator('#start button[aria-label*="shadcn-svelte"]')).toHaveCount(1)
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.locator('header').getByRole('link', { name: 'For Vue' }).click()
+  await expect(page).toHaveURL(/\/vue\/?$/)
+  await expect(page.locator('h1')).toContainText('Vue!')
+  await expect(page.locator('header img')).toHaveAttribute('src', /logo-small/)
+  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveCount(1)
+  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href', /favicon\.svg/)
+  expect(errors).toEqual([])
+})
+
+test('the addresses Vue had before /vue lead on', async ({ page }) => {
+  for (const [from, to] of [['/docs/tabs/', '/vue/docs/tabs'], ['/docs/', '/vue/docs'], ['/changelog/', '/vue/changelog']]) {
+    await page.goto(from!)
+    await expect(page).toHaveURL(new RegExp(to + '/?$'))
+    await expect(page.locator('h1')).toBeVisible()
+  }
+})
+
+test('both frameworks mark the same components as new or updated', async ({ page }) => {
+  const marks = async (path: string) => {
+    await page.goto(path)
+    await expect(page.locator('[data-news]')).toHaveCount(1)
+    return (await page.locator('aside nav').allInnerTexts()).find(text => text.includes('Dialog'))
+  }
+  const vue = await marks('/vue/docs/dialog')
+  expect(vue).toMatch(/\b(new|updated)\b/i)
+  expect(await marks('/svelte/docs/dialog')).toBe(vue)
 })

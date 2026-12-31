@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/NegarHoldings/vue-liquid-glass.git"
   },
-  "homepage": "https://liquid.negarholdings.com/",
+  "homepage": "https://liquid.negarholdings.com/vue/",
   "bugs": {
     "url": "https://github.com/NegarHoldings/vue-liquid-glass/issues"
   },
@@ -34,13 +34,13 @@
   ],
   "scripts": {
     "dev": "npm run docs && nuxt dev",
-    "docs": "node scripts/docs.mjs",
+    "docs": "node scripts/svelte.mjs && node scripts/docs.mjs",
     "og": "node scripts/og.mjs",
     "build:lib": "vite build --config vite.lib.ts && vue-tsc -p tsconfig.lib.json",
     "build": "npm run archive && npm run docs && nuxt build",
     "generate": "npm run archive && npm run docs && nuxt generate && node scripts/verify.mjs",
     "preview": "nuxt preview",
-    "typecheck": "nuxt typecheck",
+    "typecheck": "node scripts/svelte.mjs && nuxt typecheck",
     "prepack": "npm run build:lib",
     "test:e2e": "playwright test",
     "test:consumer:vue": "node tests/consumer-vue/verify.mjs",

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import CopyButton from './CopyButton.vue'
 const props = defineProps<{ code: string; title?: string }>()
-const parts = computed(() => props.code.split(/(\/\/[^\n]*|<!--.*?-->|"[^"\n]*"|'[^'\n]*'|<\/?[\w-]+|(?<=\s)[:@#]?[\w.:-]+(?==")|\b(?:const|let|function|return|import|from|export|async|await|new|default)\b)/g))
+const parts = computed(() => props.code.split(/(\/\/[^\n]*|<!--.*?-->|"[^"\n]*"|'[^'\n]*'|<\/?[\w-]+|(?<=\s)[:@#]?[\w.:-]+(?==["{])|\{[#/@]\w+|\b(?:const|let|function|return|import|from|export|async|await|new|default)\b)/g))
 const keyword = /^(?:const|let|function|return|import|from|export|async|await|new|default)$/
 function kind(token: string) {
   if (/^\/\/|^<!--/.test(token)) return 'tok-comment'
   if (/^['"]/.test(token)) return 'tok-string'
   if (token.startsWith('<')) return 'tok-tag'
+  if (token.startsWith('{')) return 'tok-keyword'
   if (!keyword.test(token)) return 'tok-attr'
   return 'tok-keyword'
 }
